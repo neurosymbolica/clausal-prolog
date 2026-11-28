@@ -39,8 +39,9 @@ bag_positives(Ns, Pos) :-
 
 % -- maplist/2 ----------------------------------------------------------------
 
-% Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling 2026-11-28):
-% "every element satisfies P" is maplist(P, List), not forall/2.
+% Clausal Prolog refuses \+, once/1, forall/2, call_nth/2, setup_call_cleanup/3
+% and call_cleanup/2 from 2.0 (operator rulings 2026-11-28): "every element
+% satisfies P" is maplist(P, List), not forall/2.
 
 % Check every element is positive.
 all_positive(Ns) :-
@@ -113,8 +114,9 @@ test("unique all same") :-
 test("bag positives") :-
     bag_positives([-1, 2, -3, 4], [2, 4]).
 
-% A negative test is test(Name, fail): Clausal Prolog refuses \+/once/forall
-% from 2.0 (operator ruling 2026-11-28).
+% A negative test is test(Name, fail): Clausal Prolog refuses \+, once/1,
+% forall/2, call_nth/2, setup_call_cleanup/3 and call_cleanup/2 from 2.0
+% (operator rulings 2026-11-28).
 test("bag positives fails on none", fail) :-
     bag_positives([-1, -2], _).
 

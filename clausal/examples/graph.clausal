@@ -17,7 +17,8 @@ edge(5, 6).
 edge(6, 3).
 
 % Path finding with cycle detection via visited set.  Clausal Prolog refuses
-% \+/once/forall from 2.0 (operator ruling 2026-11-28): "Z is not visited" is
+% \+, once/1, forall/2, call_nth/2, setup_call_cleanup/3 and call_cleanup/2
+% from 2.0 (operator rulings 2026-11-28): "Z is not visited" is
 % maplist(dif(Z), Visited), which is monotone.
 
 path(X, Y, Path) :-
@@ -61,8 +62,9 @@ test("1 reaches 4") :-
 test("2 reaches 6") :-
     reachable(2, 6).
 
-% A negative test is test(Name, fail): Clausal Prolog refuses \+/once/forall
-% from 2.0 (operator ruling 2026-11-28).
+% A negative test is test(Name, fail): Clausal Prolog refuses \+, once/1,
+% forall/2, call_nth/2, setup_call_cleanup/3 and call_cleanup/2 from 2.0
+% (operator rulings 2026-11-28).
 test("5 cannot reach 1", fail) :-
     reachable(5, 1).
 

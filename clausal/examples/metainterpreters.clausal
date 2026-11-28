@@ -109,7 +109,8 @@ solve_limit([Goal|Goals], Program, Max) :-
 % It stops at the shallowest depth that has a proof and answers with the
 % proofs found there, so it terminates even on a cyclic program.  (Triska's
 % version deepens forever and is called under once/1; Clausal Prolog refuses
-% \+/once/forall from 2.0, operator ruling 2026-11-28.)
+% \+, once/1, forall/2, call_nth/2, setup_call_cleanup/3 and call_cleanup/2
+% from 2.0, operator rulings 2026-11-28.)
 
 solve_iterative_deepening(Goals, Program) :-
     deepen(Goals, Program, 0).
@@ -172,8 +173,9 @@ test("solve path(a,d) transitive") :-
     graph_program(P),
     solve([path(a, d)], P).
 
-% A negative test is test(Name, fail): Clausal Prolog refuses \+/once/forall
-% from 2.0 (operator ruling 2026-11-28).
+% A negative test is test(Name, fail): Clausal Prolog refuses \+, once/1,
+% forall/2, call_nth/2, setup_call_cleanup/3 and call_cleanup/2 from 2.0
+% (operator rulings 2026-11-28).
 test("solve no path(c,a)", fail) :-
     graph_program(P),
     solve([path(c, a)], P).

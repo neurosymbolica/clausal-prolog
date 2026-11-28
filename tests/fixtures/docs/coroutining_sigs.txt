@@ -13,19 +13,19 @@ when(Condition, Goal)
 # === setup_call_cleanup/3 ===
 
 --8<-- [start:setup_call_cleanup_3]
-setup_call_cleanup(Setup, Call, Cleanup)
+setup_call_cleanup(Setup, Call, Cleanup)    % refused in Clausal Prolog from 2.0
 --8<-- [end:setup_call_cleanup_3]
 
 # === call_cleanup/2 ===
 
 --8<-- [start:call_cleanup_2]
-call_cleanup(Call, Cleanup)
+call_cleanup(Call, Cleanup)    % refused in Clausal Prolog from 2.0
 --8<-- [end:call_cleanup_2]
 
 # === call_nth/2 ===
 
 --8<-- [start:call_nth_2]
-call_nth(+Goal, +N)
+call_nth(+Goal, +N)    % refused in Clausal Prolog from 2.0
 --8<-- [end:call_nth_2]
 
 # === count_all/2 ===

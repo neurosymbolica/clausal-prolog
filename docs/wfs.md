@@ -6,8 +6,9 @@ Examples on this page are written in the [seam](syntax.md) (`.seam`),
 Clausal's Python-syntax surface, whose negation is `not Goal`; the Python
 examples run in a seam file too, which is where Python asks logic questions.
 WFS needs negation, and from release 2.0 [Clausal Prolog](clausal_prolog.md)
-(`.clausal`) refuses negation as failure (`\+`/1, and `once/1`, `forall/2`
-and `call_nth/2` with it; operator ruling 2026-11-28): at load time, and at run
+(`.clausal`) refuses negation as failure (`\+`/1, and `once/1`, `forall/2`,
+`call_nth/2`, `setup_call_cleanup/3` and `call_cleanup/2` with it; operator
+rulings 2026-11-28): at load time, and at run
 time with `error(existence_error(procedure, (\+)/1), _)`. A tabled negation
 is therefore written in a `.seam` module, as here, or in a `.pl` (full ISO)
 module, where it is ISO's `\+ wins(Y)`.
@@ -68,6 +69,9 @@ match XSB/SWI; writing it gets a diagnostic pointing at `Undefined`.
 ---
 
 ### WFS vs Standard NAF
+
+The goals are written as a `.pl` module writes them (`\+ Goal`); the seam
+writes `not Goal`, and Clausal Prolog refuses `\+` from 2.0 (above).
 
 | Scenario | Standard NAF | WFS |
 |---|---|---|

@@ -24,7 +24,8 @@ Two cases, split on whether the cut is the WHOLE goal of the call:
 static_procedure, !/0)`` (ISO 8.9.1.3 c, Scryer); they used to STORE a fact
 ``!/0``.
 
-Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+Clausal Prolog refuses \\+/1, once/1, forall/2, call_nth/2,
+setup_call_cleanup/3 and call_cleanup/2 from 2.0 (operator rulings
 2026-11-28): a ``.clausal`` module meta-calling one gets
 ``existence_error(procedure, Name/Arity)`` too (the tests at the end), so
 the rows that route a cut through them run on the ``.pl`` surface.
@@ -212,9 +213,6 @@ s(aggregate_all, L) :- G = !, aggregate_all(count, (p(_), G), L).
 s(bagof, L) :- G = !, bagof(X, (p(X), G), L).
 s(setof, L) :- G = !, setof(X, (p(X), G), L).
 s(bagof_caret, L) :- G = !, bagof(X, Y^(p(X), Y = 1, G), L).
-s(setup_call_cleanup, L) :-
-    G = !, findall(X, setup_call_cleanup(true, (p(X), G), true), L).
-s(call_cleanup, L) :- G = !, findall(X, call_cleanup((p(X), G), true), L).
 s(call_n, L) :- G = !, findall(X, call(','(p(X)), G), L).
 s(variable_body, L) :- G = !, B = (p(X), G), findall(X, B, L).
 s(lambda, L) :- G = !, findall(Y, maplist(\\Z^(p(Z), G), [Y]), L).
@@ -228,15 +226,19 @@ s(clause_body, L) :- findall(X, cb(X), L).
 s(cut_free, L) :- G = true, findall(X, (p(X), G), L).
 """
 
-#: The rows that write \+, once/1 or forall/2: Clausal Prolog refuses all
-#: three from 2.0 (operator ruling 2026-11-28), at load when written in a
-#: body, so a ``.pl`` file keeps them as written and a ``.clausal`` file
-#: builds the same goals as terms and meta-calls them, which is refused at run
-#: time -- before the cut inside is reached.
+#: The rows that write \+, once/1, forall/2, setup_call_cleanup/3 or
+#: call_cleanup/2: Clausal Prolog refuses all of them from 2.0 (operator
+#: rulings 2026-11-28), at load when written in a body, so a ``.pl`` file
+#: keeps them as written and a ``.clausal`` file builds the same goals as
+#: terms and meta-calls them, which is refused at run time -- before the cut
+#: inside is reached.
 PL_ROWS = """\
 s(neg, L) :- G = !, findall(x, \\+ (p(_), G, fail), L).
 s(once, L) :- G = !, findall(X, once((p(X), G)), L).
 s(forall, L) :- G = !, findall(x, forall(p(_), (true, G)), L).
+s(setup_call_cleanup, L) :-
+    G = !, findall(X, setup_call_cleanup(true, (p(X), G), true), L).
+s(call_cleanup, L) :- G = !, findall(X, call_cleanup((p(X), G), true), L).
 s(not_callable, L) :- G = 1, findall(X, once((X = 8 ; G)), L).
 s(not_callable_deep, L) :- G = (true, 1), findall(X, once((X = 8 ; G)), L).
 """
@@ -245,6 +247,9 @@ CLAUSAL_PROLOG_ROWS = """\
 s(neg, L) :- G = !, B = (\\+ (p(_), G, fail)), findall(x, B, L).
 s(once, L) :- G = !, B = once((p(X), G)), findall(X, B, L).
 s(forall, L) :- G = !, B = forall(p(_), (true, G)), findall(x, B, L).
+s(setup_call_cleanup, L) :-
+    G = !, B = setup_call_cleanup(true, (p(X), G), true), findall(X, B, L).
+s(call_cleanup, L) :- G = !, B = call_cleanup((p(X), G), true), findall(X, B, L).
 s(not_callable, L) :- G = 1, findall(X, (X = 8 ; G), L).
 s(not_callable_deep, L) :- G = (true, 1), findall(X, (X = 8 ; G), L).
 """
@@ -253,16 +258,19 @@ s(not_callable_deep, L) :- G = (true, 1), findall(X, (X = 8 ; G), L).
 RUNTIME_CUT_REFUSED = [
     "findall_conj", "findall_disj", "findall_nested", "findall4",
     "catch", "aggregate_all", "bagof", "setof",
-    "bagof_caret", "setup_call_cleanup", "call_cleanup", "call_n",
+    "bagof_caret", "call_n",
     "variable_body", "lambda", "if_branch", "if_else_branch", "bound_body",
 ]
 
-#: The routes through \+, once/1 and forall/2: a ``.clausal`` module refuses
-#: the construct itself (operator ruling 2026-11-28), so the cut inside is
-#: never reached; the ``.pl`` rows below still run the cut.
+#: The routes through \+, once/1, forall/2 and the cleanup pair: a
+#: ``.clausal`` module refuses the construct itself (operator rulings
+#: 2026-11-28), so the cut inside is never reached; the ``.pl`` rows below
+#: still run the cut.
 RUNTIME_NON_MONOTONE_REFUSED = {
     "neg": ("/", "\\+", 1), "once": ("/", "once", 1),
     "forall": ("/", "forall", 2),
+    "setup_call_cleanup": ("/", "setup_call_cleanup", 3),
+    "call_cleanup": ("/", "call_cleanup", 2),
 }
 
 #: Scryer's answer for each row in a ``.pl`` file (2026-10-23; the same
@@ -315,9 +323,10 @@ def test_a_cut_bound_before_the_meta_call_is_refused(clausal_prolog, name):
 @pytest.mark.parametrize("name", sorted(RUNTIME_NON_MONOTONE_REFUSED))
 def test_a_bound_cut_under_a_refused_construct_is_the_construct_refused(
         clausal_prolog, name):
-    """Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
-    2026-11-28): the meta-called ``\\+``/``once``/``forall`` goal is refused
-    as a procedure it does not provide, before its cut is converted."""
+    """Clausal Prolog refuses \\+/once/forall and the cleanup pair from 2.0
+    (operator rulings 2026-11-28): the meta-called ``\\+``/``once``/
+    ``forall``/``setup_call_cleanup``/``call_cleanup`` goal is refused as a
+    procedure it does not provide, before its cut is converted."""
     assert _answers(clausal_prolog, name) == [
         ("caught", ("existence_error", "procedure",
                     RUNTIME_NON_MONOTONE_REFUSED[name]))], name
@@ -388,9 +397,10 @@ def test_a_pl_module_keeps_call_of_a_bound_cut_true(iso_prolog):
         == ["ran"]
 
 
-# ── \+/1, once/1 and forall/2 reached at run time ─────────────────────────
+# ── \+/1, once/1, forall/2, call_nth/2 and the cleanup pair at run time ───
 #
-# Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+# Clausal Prolog refuses \+/1, once/1, forall/2, call_nth/2,
+# setup_call_cleanup/3 and call_cleanup/2 from 2.0 (operator rulings
 # 2026-11-28).  Written in a ``.clausal`` body they are refused at load; built
 # as a term and meta-called (call/N, a findall goal, a variable goal) they
 # are ``existence_error(procedure, Name/Arity)``, the form ``->`` gets, which
@@ -411,6 +421,12 @@ m(findall_nested, L) :- G = (p(X), \\+ X = 2), findall(X, G, L).
 m(variable_goal, L) :- G = once(p(X)), findall(X, (true, G), L).
 m(catch_goal, L) :- G = once(p(X)), findall(X, catch(G, foo, true), L).
 m(maplist_closure, L) :- findall(x, maplist(once, [p(_)]), L).
+m(call_n_call_nth, L) :- findall(X, call(call_nth(p(X)), 2), L).
+m(variable_call_nth, L) :- G = call_nth(p(X), 2), findall(X, (true, G), L).
+m(call_n_scc, L) :- findall(X, call(setup_call_cleanup(true), p(X), true), L).
+m(findall_scc, L) :- G = setup_call_cleanup(true, p(X), true), findall(X, G, L).
+m(call_n_call_cleanup, L) :- findall(X, call(call_cleanup(p(X)), true), L).
+m(findall_call_cleanup, L) :- G = call_cleanup(p(X), true), findall(X, G, L).
 """
 
 #: row -> (the refused indicator, the ``.pl`` answer)
@@ -426,6 +442,12 @@ NON_MONOTONE_ROWS = {
     "variable_goal": (("/", "once", 1), [1]),
     "catch_goal": (("/", "once", 1), [1]),
     "maplist_closure": (("/", "once", 1), ["x"]),
+    "call_n_call_nth": (("/", "call_nth", 2), [2]),
+    "variable_call_nth": (("/", "call_nth", 2), [2]),
+    "call_n_scc": (("/", "setup_call_cleanup", 3), [1, 2]),
+    "findall_scc": (("/", "setup_call_cleanup", 3), [1, 2]),
+    "call_n_call_cleanup": (("/", "call_cleanup", 2), [1, 2]),
+    "findall_call_cleanup": (("/", "call_cleanup", 2), [1, 2]),
 }
 
 
@@ -459,11 +481,14 @@ def test_a_pl_module_runs_the_meta_called_construct(tmp_path, name):
 
 #: ``\\+`` and ``once/1`` written in ``call/1``'s goal are visible at load,
 #: so a ``.clausal`` file holding one is refused then, as ``call((q, !))`` is;
-#: a ``.pl`` file runs them.  (``forall/2`` there waits for run time: a file
-#: may define its own.)
+#: so is a ``\\+`` written as the goal of ``findall/3`` or of ``catch/3``.  A
+#: ``.pl`` file runs them.  (``forall/2``, ``call_nth/2`` and the cleanup pair
+#: in ``call/1``'s goal wait for run time: a file may define its own.)
 VISIBLE_IN_CALL = {
     "call_neg": ("m(L) :- G = fail, findall(x, call(\\+ G), L).\n", ["x"]),
     "call_once": ("p(1).\np(2).\nm(L) :- findall(X, call(once(p(X))), L).\n", [1]),
+    "findall_neg": ("m(L) :- findall(x, \\+ fail, L).\n", ["x"]),
+    "catch_neg": ("m(L) :- findall(x, catch(\\+ fail, _, true), L).\n", ["x"]),
 }
 
 

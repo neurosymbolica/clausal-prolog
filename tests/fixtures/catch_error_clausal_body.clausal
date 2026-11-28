@@ -47,8 +47,10 @@ test("catch_error/2: nested in its own goal") :-
     I == inner,
     var(O).
 
-test("catch_error/2: a negation inside the goal") :-
-    catch_error((\+ two(3), throw(negated)), E),
+% Clausal Prolog refuses \+ from 2.0 (operator ruling 2026-11-28): the
+% goal holds a findall/3 that tests for no solution instead.
+test("catch_error/2: a no-solution test inside the goal") :-
+    catch_error((findall(x, two(3), []), throw(negated)), E),
     E == negated.
 
 test("catch_error/2: a variable goal") :-

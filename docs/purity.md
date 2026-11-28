@@ -112,10 +112,12 @@ above. when these properties are violated, the core advantages are lost.
 `\+ Goal` is negation as failure: it holds when `Goal` has no solutions.
 This is **not monotonic** — adding information (binding a variable) can cause
 a previously successful negation to fail. That is why, from release 2.0,
-Clausal Prolog refuses `\+`/1, `once/1`, `forall/2` and `call_nth/2`
-(operator ruling 2026-11-28): at load time, and at run time with
+Clausal Prolog refuses `\+`/1, `once/1`, `forall/2`, `call_nth/2`,
+`setup_call_cleanup/3` and `call_cleanup/2` (operator rulings 2026-11-28):
+at load time, and at run time with
 `error(existence_error(procedure, (\+)/1), _)`. They remain in a `.pl` (full
-ISO) module, and the seam keeps `not Goal`, `once()` and `call_nth()`. In ISO
+ISO) module, and the seam keeps `not Goal`, `once()`, `call_nth()` and the
+cleanup pair. `memberchk/2` and `\=/2` stay, sound on ground terms. In ISO
 Prolog (a `.pl` module):
 
 ```prolog
@@ -364,7 +366,8 @@ to search. This decoupling makes the approach flexible and versatile.
 
 3. **Use reified if-then-else instead of negation as failure for conditional
    logic.** See [If-Then-Else](reified_ite.md). Clausal Prolog refuses `\+`,
-   `once/1`, `forall/2` and `call_nth/2` from 2.0; a test that a goal fails is
+   `once/1`, `forall/2`, `call_nth/2`, `setup_call_cleanup/3` and
+   `call_cleanup/2` from 2.0; a test that a goal fails is
    `test(Name, fail) :- Goal.`
 
 4. **Name predicates relationally.** Describe what the arguments are and how

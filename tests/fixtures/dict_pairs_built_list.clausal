@@ -66,20 +66,22 @@ test(unbound_attributed_value_in_built_list) :-
     dict_pairs(D, L),
     get(D, a, W),
     W == V,
-    \+ W = 0,
+    findall(x, W = 0, []),
     W = 1.
 
 % Keys: an unbound key fails (docs/dicts_sets.md), in a built list too.
-test(unbound_key_plain_list_fails) :-
-    \+ dict_pairs(_, [_-1]).
+% (Clausal Prolog refuses \+ from 2.0, operator ruling 2026-11-28: a
+% failing goal is test(Name, fail), or findall(x, G, []) inside a test.)
+test(unbound_key_plain_list_fails, fail) :-
+    dict_pairs(_, [_-1]).
 test(unbound_key_built_list_fails) :-
     copy_list([K-1], L),
-    \+ dict_pairs(_, L),
+    findall(x, dict_pairs(_, L), []),
     var(K).
-test(dif_constrained_unbound_key_fails) :-
+test(dif_constrained_unbound_key_fails, fail) :-
     dif(K, a),
     copy_list([K-1], L),
-    \+ dict_pairs(_, L).
+    dict_pairs(_, L).
 
 % The Dict -> Pairs direction against a built list.
 test(dict_to_built_pairs) :-
@@ -99,9 +101,9 @@ test(set_list_built_list) :-
     copy_list([b, a, b], L),
     set_list(S, L),
     set_list(S, [a, b]).
-test(set_list_built_list_unbound_element_fails) :-
+test(set_list_built_list_unbound_element_fails, fail) :-
     copy_list([a, _], L),
-    \+ set_list(_, L).
+    set_list(_, L).
 
 % A list of chars is promoted to the chars carrier, so a built one of single
 % characters arrives as text: set_list/2 reads it as the list it is, and
@@ -112,8 +114,8 @@ test(set_list_built_char_list) :-
     set_size(S, 2),
     set_list(S, X),
     X == [a, b].
-test(dict_pairs_char_list_fails) :-
+test(dict_pairs_char_list_fails, fail) :-
     copy_list([a, b], L),
-    \+ dict_pairs(_, L).
+    dict_pairs(_, L).
 
 :- end_module(dict_pairs_built_list).

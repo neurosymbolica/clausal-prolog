@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -119,12 +120,10 @@ SURFACES = [(PL, "native"), (PL, "translator"), (CLAUSAL, "native")]
 SURFACE_IDS = ["pl", "pl-translator", "clausal"]
 
 
-def _for_surface(text: str, suffix: str) -> str:
-    """Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
-    2026-11-28): a forall/2 the file does not define does not load there, so
-    on ``.clausal`` those cases are asked of freeze/2, another definable
-    special form whose second argument is a goal."""
-    return text.replace("forall", "freeze") if suffix == CLAUSAL else text
+#: Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+#: 2026-11-28): a forall/2 the file neither defines nor imports is refused
+#: at load, with this message.
+NOT_PROVIDED = "`forall/2` (negation as failure) is not provided in Clausal Prolog"
 
 
 @pytest.fixture(params=SURFACES, ids=SURFACE_IDS)
@@ -168,7 +167,10 @@ def test_engine(tmp_path, surface, definition_first):
 def test_other_module_keeps_the_special_form(tmp_path, surface,
                                              monkeypatch):
     """The definition is local: a module that imports the definer's q1/1
-    but not its forall/2 still runs the special form."""
+    but not its forall/2 still has the special form -- which a ``.pl``
+    module runs, and a ``.clausal`` module refuses at load (Clausal Prolog
+    refuses \\+/once/forall from 2.0, operator ruling 2026-11-28): the
+    import of q1/1 does not bring forall/2 along."""
     monkeypatch.syspath_prepend(str(tmp_path))
     names = ["own_sf_definer", "own_sf_user"]
     for n in names:
@@ -179,18 +181,18 @@ def test_other_module_keeps_the_special_form(tmp_path, surface,
         q1(L) :- findall(Y, forall(Y, true), L).
         """) + (":- end_module(own_sf_definer).\n"
                 if surface == CLAUSAL else ""))
-    # On .clausal the user's special form is freeze/2 (_for_surface): its
-    # goal runs once V is bound, where the definer's forall/2 is not called.
-    use = ("freeze(V, integer(V)), V = 1" if surface == CLAUSAL
-           else "forall(member(X, [1, 2]), integer(X))")
-    (tmp_path / f"own_sf_user{surface}").write_text(textwrap.dedent(f"""\
+    (tmp_path / f"own_sf_user{surface}").write_text(textwrap.dedent("""\
         :- module(own_sf_user, [t/1]).
         :- use_module(own_sf_definer).
-        t(L) :- q1(L), {use}.
+        t(L) :- q1(L), forall(member(X, [1, 2]), integer(X)).
         """) + (":- end_module(own_sf_user).\n"
                 if surface == CLAUSAL else ""))
     try:
         importlib.invalidate_caches()
+        if surface == CLAUSAL:
+            with pytest.raises(SyntaxError, match=re.escape(NOT_PROVIDED)):
+                importlib.import_module("own_sf_user")
+            return
         mod = importlib.import_module("own_sf_user")
         assert _collected(mod, "t") == [["mine"]]
     finally:
@@ -294,15 +296,20 @@ def test_term_expansion_definition_refused(tmp_path, surface):
     """A definition only a term_expansion rule makes is not in the file's
     text, so the goal's arguments were lowered as the special form's
     goals.  Calling the definition with them (``call(Y)`` for ``Y``) gave
-    ``[]``: it is refused, loudly.  (Scryer runs the expanded definition.)"""
+    ``[]``: it is refused, loudly.  (Scryer runs the expanded definition.)
+    On ``.clausal`` the special form is forall/2 itself, which Clausal
+    Prolog refuses at load from 2.0 (operator ruling 2026-11-28): the
+    file's text defines no forall/2, so the 2.0 refusal comes first."""
     from clausal.logic.compiler.terms_to_goalop import (  # noqa: PLC0415
         UnseenSpecialFormDefinitionError,
     )
-    text = _for_surface(
-        "term_expansion(mk, (forall(X, _) :- X = mine), S, S).\nmk.\n"
-        + _ROUTES, surface)
-    name = "freeze/2" if surface == CLAUSAL else "forall/2"
-    with pytest.raises(UnseenSpecialFormDefinitionError, match=name):
+    text = ("term_expansion(mk, (forall(X, _) :- X = mine), S, S).\nmk.\n"
+            + _ROUTES)
+    if surface == CLAUSAL:
+        with pytest.raises(SyntaxError, match=re.escape(NOT_PROVIDED)):
+            _load(tmp_path, surface, text, "_own_sf_te")
+        return
+    with pytest.raises(UnseenSpecialFormDefinitionError, match="forall/2"):
         mod = _load(tmp_path, surface, text, "_own_sf_te")
         _collected(mod, "q1")
 

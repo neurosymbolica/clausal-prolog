@@ -51,8 +51,9 @@ colorable(Coloring) :-
     findall(RegionX-RegionY, adjacent(RegionX, RegionY), Borders),
     maplist(colored_apart(Coloring), Borders).
 
-% Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling 2026-11-28):
-% "every border is colored apart" is findall over the borders, then maplist.
+% Clausal Prolog refuses \+, once/1, forall/2, call_nth/2, setup_call_cleanup/3
+% and call_cleanup/2 from 2.0 (operator rulings 2026-11-28): "every border is
+% colored apart" is findall over the borders, then maplist.
 colored_apart(Coloring, RegionX-RegionY) :-
     color_of(RegionX, ColorOfRegionX, Coloring),
     color_of(RegionY, ColorOfRegionY, Coloring),
@@ -72,8 +73,9 @@ test("blue is a color") :-
 test("yellow is a color") :-
     color(yellow).
 
-% A negative test is test(Name, fail): Clausal Prolog refuses \+/once/forall
-% from 2.0 (operator ruling 2026-11-28).
+% A negative test is test(Name, fail): Clausal Prolog refuses \+, once/1,
+% forall/2, call_nth/2, setup_call_cleanup/3 and call_cleanup/2 from 2.0
+% (operator rulings 2026-11-28).
 test("purple is not a color", fail) :-
     color(purple).
 

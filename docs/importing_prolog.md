@@ -855,8 +855,9 @@ may not import a `.pl` one.
     and suggests collecting the answers first with `findall/3` or moving
     the commit out of the recursion.
   * **`once/1`, `call_nth/2`, a Setup and a Cleanup** are checked only in
-    `.pl` modules (from 2.0 a `.clausal` module refuses `once/1` and
-    `call_nth/2` outright), and there in two cases:
+    `.pl` modules (from 2.0 a `.clausal` module refuses `once/1`,
+    `call_nth/2`, `setup_call_cleanup/3` and `call_cleanup/2` outright), and
+    there in two cases:
     * the goal written inside is itself a variable, or contains a
       `call/N`, a control construct called as a predicate, or a builtin
       that runs a goal argument (`maplist/2..9` and the other list

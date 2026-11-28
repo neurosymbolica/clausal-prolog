@@ -3,10 +3,10 @@
 Clausal Prolog provides coroutining primitives for delayed goal execution and deterministic resource management. These predicates enable:
 
 - **Delayed goals** — postpone execution until a variable is bound (`freeze/2`, `when/2`)
-- **Resource cleanup** — guarantee cleanup runs regardless of success, failure, or exceptions (`setup_call_cleanup/3`, `call_cleanup/2`)
+- **Resource cleanup** — guarantee cleanup runs regardless of success, failure, or exceptions (`setup_call_cleanup/3`, `call_cleanup/2`; from 2.0 in `.pl` modules and the seam only, see [below](#setup_call_cleanup3))
 - **Solution control** — count solutions efficiently (`count_all/2`), or skip to the Nth solution (`call_nth/2`; from 2.0 in `.pl` modules and the seam only, see [below](#call_nth2))
 
-Examples on this page are [Clausal Prolog](clausal_prolog.md) (`.clausal`), except the `call_nth/2` ones, which are written in the [seam](syntax.md). All predicates in this module are **compiler special forms** — they are compiled inline at compile time (like `findall/3` and `catch/3`), and can be freely nested inside any other meta-predicate.
+Examples on this page are [Clausal Prolog](clausal_prolog.md) (`.clausal`), except the `setup_call_cleanup/3`, `call_cleanup/2` and `call_nth/2` ones, which are written in the [seam](syntax.md). All predicates in this module are **compiler special forms** — they are compiled inline at compile time (like `findall/3` and `catch/3`), and can be freely nested inside any other meta-predicate.
 
 ---
 
@@ -182,13 +182,30 @@ Deterministic resource management — the logic programming equivalent of `try/f
 
 If **Setup fails**, the whole goal fails and Cleanup does **not** run.
 
-The example takes and releases a lock fact. (In the seam, Setup can also open
-a Python file handle, `HANDLE is ++open(PATH)`, and Cleanup close it,
-`++HANDLE.close()`; Clausal Prolog has no ISO stream predicates: `open/4`
-is undefined in a `.clausal` file.)
+!!! warning "Refused in Clausal Prolog from 2.0"
 
-```clausal
---8<-- "tests/fixtures/docs/coroutining_examples.clausal:setup_call_cleanup_3_ex2"
+    Setup runs as `once/1`, and Cleanup runs once, at a time only the
+    execution decides (after the last answer, on failure, or on a ball):
+    committed choice, which gives up monotonicity. From release 2.0, Clausal
+    Prolog (`.clausal`) refuses `setup_call_cleanup/3` and `call_cleanup/2`
+    as it refuses `\+`/1, `once/1`, `forall/2` and `call_nth/2` (operator
+    ruling 2026-11-28): a module that calls one does not load, with
+    "`setup_call_cleanup/3` (committed choice) is not provided in Clausal
+    Prolog; write dif/2, if_/3 or a deterministic predicate, or put the code
+    in a .pl module, which runs it as ISO", and a goal built and called at
+    run time raises `error(existence_error(procedure,
+    setup_call_cleanup/3), _)`. Both are kept in a `.pl` (full ISO) module
+    and in the [seam](syntax.md), where the examples below are written. A
+    Clausal Prolog program has no resources of its own to release (no ISO
+    streams, no Python handles); a resource is acquired and released in the
+    seam, which calls Python.
+
+The example takes and releases a lock fact. (Setup can also open a Python
+file handle, `HANDLE is ++open(PATH)`, and Cleanup close it,
+`++HANDLE.close()`.)
+
+```seam
+--8<-- "tests/fixtures/docs/coroutining_example_cleanup.seam:setup_call_cleanup_3_ex2"
 ```
 
 ---
@@ -199,10 +216,10 @@ is undefined in a `.clausal` file.)
 --8<-- "tests/fixtures/docs/coroutining_sigs.txt:call_cleanup_2"
 ```
 
-Sugar for `setup_call_cleanup(true, Call, Cleanup)` — no setup step, just guaranteed cleanup.
+Sugar for `setup_call_cleanup(true, Call, Cleanup)` — no setup step, just guaranteed cleanup. Refused in Clausal Prolog from 2.0 with `setup_call_cleanup/3` ([above](#setup_call_cleanup3)); the example is the seam's.
 
-```clausal
---8<-- "tests/fixtures/docs/coroutining_examples.clausal:call_cleanup_2_ex2"
+```seam
+--8<-- "tests/fixtures/docs/coroutining_example_cleanup.seam:call_cleanup_2_ex2"
 ```
 
 ---
@@ -219,8 +236,9 @@ Call `Goal` and succeed only on the **Nth solution**. The first N-1 solutions ar
 
     `call_nth(Goal, 1)` is `once(Goal)`: committed choice, which gives up
     monotonicity. From release 2.0, Clausal Prolog (`.clausal`) refuses
-    `call_nth/2` as it refuses `once/1`, `\+`/1 and `forall/2` (operator
-    ruling 2026-11-28): a module that calls it does not load, with
+    `call_nth/2` as it refuses `once/1`, `\+`/1, `forall/2`,
+    `setup_call_cleanup/3` and `call_cleanup/2` (operator rulings
+    2026-11-28): a module that calls it does not load, with
     "`call_nth/2` (committed choice) is not provided in Clausal Prolog; write
     dif/2, if_/3 or a deterministic predicate, or put the code in a .pl
     module, which runs it as ISO", and a goal built and called at run time
@@ -301,13 +319,17 @@ The contract:
 
 ## Nesting inside meta-predicates
 
-All of these are compiler special forms that compile their goal arguments inline. They nest freely inside other meta-predicates — [findall](meta_predicates.md), [catch](exceptions.md), and each other (and, in a `.pl` module or the seam, [once](control.md) and [forall](meta_predicates.md), which Clausal Prolog refuses from 2.0, as it refuses `call_nth/2`):
+All of these are compiler special forms that compile their goal arguments inline. They nest freely inside other meta-predicates — [findall](meta_predicates.md), [catch](exceptions.md), and each other (and, in a `.pl` module or the seam, [once](control.md) and [forall](meta_predicates.md), which Clausal Prolog refuses from 2.0, as it refuses `call_nth/2`, `setup_call_cleanup/3` and `call_cleanup/2`):
 
 ```clausal
 --8<-- "tests/fixtures/docs/coroutining_examples.clausal:nesting_inside_meta_predicates"
 ```
 
-and `call_nth/2`, in the seam:
+and the cleanup pair and `call_nth/2`, in the seam:
+
+```seam
+--8<-- "tests/fixtures/docs/coroutining_example_cleanup.seam:nesting"
+```
 
 ```seam
 --8<-- "tests/fixtures/docs/coroutining_example_call_nth.seam:nesting"
@@ -319,9 +341,10 @@ and `call_nth/2`, in the seam:
 
     Tests are in `tests/test_coroutining.py` (51 tests) and
     `tests/fixtures/coroutining.seam` (20 tests); this page's examples are
-    `tests/fixtures/docs/coroutining_examples.clausal` (18 tests) and, for
-    `call_nth/2`, `tests/fixtures/docs/coroutining_example_call_nth.seam`
-    (4 tests).
+    `tests/fixtures/docs/coroutining_examples.clausal` (13 tests) and, for
+    the constructs Clausal Prolog refuses from 2.0,
+    `tests/fixtures/docs/coroutining_example_cleanup.seam` (6 tests) and
+    `tests/fixtures/docs/coroutining_example_call_nth.seam` (4 tests).
 
     - **call_nth**: basic, first/last, too few solutions, N as variable, zero/negative/non-integer raises, fail goal, single solution
     - **count_all**: basic, empty, large range, already-bound correct/wrong, with filter, no side effects

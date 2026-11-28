@@ -146,6 +146,15 @@ def test_g_a_lone_prefix_operator_atom_is_a_goal(prog):
     assert "existence_error(procedure,(\\)/0)" in r.stderr
 
 
+def test_g_once_on_a_clausal_file_is_an_existence_error(prog):
+    """Clausal Prolog refuses once/1 from 2.0 (operator ruling 2026-11-28):
+    a ``-g`` goal is built and called against the ``.clausal`` module, so
+    it gets the run-time form, ``existence_error(procedure, once/1)``."""
+    r = _clausal(prog, "-g", "once(colour(C))", "prog.clausal")
+    assert r.returncode == 1, r.stderr
+    assert "existence_error(procedure,once/1)" in r.stderr, r.stderr
+
+
 def test_g_an_operator_atom_is_still_no_operand(prog):
     # ISO 6.3.4.3: a bare operator atom has priority 1201, above any operand.
     r = _clausal(prog, "-g", "X = \\ .", "prog.clausal")

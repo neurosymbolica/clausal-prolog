@@ -13,7 +13,8 @@ syntax without cut.** It is the default surface, and the examples on this
 page are `.clausal`. Its syntax is the ISO Prolog you have seen most of
 (`:-`, `[H|T]`, `X = Y`, `X is E`). The differences are a few
 deliberate rules, checked when the file loads: no cut, no negation as
-failure (`\+`) and no `once/1`, and a module ends with `end_module/1`
+failure (`\+`, `forall/2`) and no committed choice (`once/1`, `call_nth/2`,
+`setup_call_cleanup/3`, `call_cleanup/2`), and a module ends with `end_module/1`
 ([the list](#rules-that-are-easy-to-get-wrong)).
 
 The [seam](syntax.md) (`.seam` files, Python syntax) is the boundary with
@@ -363,16 +364,20 @@ In Clausal Prolog (`.clausal`):
   `dif/2`, constraints, and `if_/3` from `library(reif)`
   ([reified if-then-else](reified_ite.md)).
 - From 2.0 there is no negation as failure or committed choice either:
-  `\+`/1, `once/1`, `forall/2` and `call_nth/2` are refused when the file
-  loads, and a goal built and called at run time (`call/N`, a `findall/3`
-  goal, `-g`) raises `error(existence_error(procedure, (\+)/1), _)` (and
-  likewise `once/1`, `forall/2`, `call_nth/2`) (operator ruling
-  2026-11-28). Write `dif(X, Y)` for `\+ X = Y`, `if_/3` with a reified
-  condition, a deterministic helper predicate for `once/1`, `findall/3`
-  plus `maplist/2` for `forall/2`, and `findall/3` plus `nth1/3` for
-  `call_nth/2`. A negative test is `test("name", fail) :- Goal.` All four
-  remain in `.pl` (full ISO) modules, and the seam keeps `not goal`,
-  `once()` and `call_nth()`.
+  `\+`/1, `once/1`, `forall/2`, `call_nth/2`, `setup_call_cleanup/3` and
+  `call_cleanup/2` are refused when the file loads, and a goal built and
+  called at run time (`call/N`, a `findall/3` goal, `-g`) raises
+  `error(existence_error(procedure, (\+)/1), _)` (and likewise for the
+  other five) (operator rulings 2026-11-28). Write `dif(X, Y)` for
+  `\+ X = Y`, `if_/3` with a reified condition, a deterministic helper
+  predicate for `once/1`, `findall/3` plus `maplist/2` for `forall/2`, and
+  `findall/3` plus `nth1/3` for `call_nth/2`; a resource is acquired and
+  released in the seam, which keeps the cleanup pair. A negative test is
+  `test("name", fail) :- Goal.` All six remain in `.pl` (full ISO) modules,
+  and the seam keeps `not goal`, `once()`, `call_nth()`,
+  `setup_call_cleanup()` and `call_cleanup()`. Kept: `memberchk/2` and
+  `\=/2` (sound on ground terms; use `memberd/2` and `dif/2` when an
+  argument can be unbound) and `call_with_time_limit/2` (a resource guard).
 - `"text"` is a **string** (a character list), not an atom; write `text` or
   `'text'` for an atom. Atoms need no declaration.
 - `=` unifies, `==` is identity (not arithmetic), and `is` evaluates.

@@ -213,11 +213,14 @@ enforced when the file loads:
   as `memberd_t(X, Xs)` or `X = Y`), constraints or first-argument indexing,
   or write the predicate so it is deterministic.
 - **No negation as failure or committed choice** (from 2.0). `\+`,
-  `once/1`, `forall/2` and `call_nth/2` commit to a first solution or test by failure,
-  which gives up monotonicity, so they are refused too: at load time in a
-  clause body, and at run time with `existence_error(procedure, Name/Arity)`
-  when a `.clausal` module builds and calls one. Use the forms above. A `.pl`
-  module keeps them, with ISO semantics.
+  `once/1`, `forall/2`, `call_nth/2`, `setup_call_cleanup/3` and
+  `call_cleanup/2` commit to a first solution or test by failure, which
+  gives up monotonicity, so they are refused too: at load time in a clause
+  body, and at run time with `existence_error(procedure, Name/Arity)` when a
+  `.clausal` module builds and calls one. Use the forms above. A `.pl`
+  module keeps them, with ISO semantics. `memberchk/2` and `\=/2` stay
+  (sound on ground terms; `memberd/2` and `dif/2` when an argument can be
+  unbound), and so does `call_with_time_limit/2`, a resource guard.
 - **Modules close.** By default a `.clausal` module file that does not end
   with `:- end_module(Name).` is refused at load time. The `require_end_module`
   flag is the opt-out: `:- set_prolog_flag(require_end_module, false).` in

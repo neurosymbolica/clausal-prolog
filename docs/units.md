@@ -897,8 +897,10 @@ the seam names `(>)/2` as the context, Clausal Prolog `(is)/2`.
 ## Program verification with `has_units`
 
 `has_units` goals are runtime assertions about dimensional types.  They compose
-freely with all Clausal Prolog constructs: [negation-as-failure](control.md), [`catch/3`](exceptions.md),
-backtracking, [constraint solving](constraints.md).
+freely with the Clausal Prolog constructs: [`catch/3`](exceptions.md),
+backtracking, [constraint solving](constraints.md), [`if_/3`](reified_ite.md).
+(Negation as failure is refused in Clausal Prolog from 2.0; a `.pl` module or
+the seam keeps it.)
 
 The intended workflow:
 

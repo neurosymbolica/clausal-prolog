@@ -6,7 +6,7 @@
    "once/1": 21,
    "forall/2": 19,
    "memberchk/2": 1,
-   "findall/3_empty": 3,
+   "findall/3_empty": 6,
    "make_quantity/3": 1
   },
   "pl": {
@@ -141,6 +141,9 @@
   },
   "tests/fixtures/docs/bytes_as_lists_examples.seam": {
    "\\+/1": 6
+  },
+  "tests/fixtures/docs/coroutining_example_cleanup.seam": {
+   "findall/3_empty": 3
   },
   "tests/fixtures/docs/dicts_sets_sig_tests.seam": {
    "\\+/1": 1

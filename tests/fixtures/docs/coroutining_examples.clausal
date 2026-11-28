@@ -1,6 +1,7 @@
-% Doc snippet fixtures for docs/coroutining.md
-
-:- dynamic(held/1).
+% Doc snippet fixtures for docs/coroutining.md.  The setup_call_cleanup/3,
+% call_cleanup/2 and call_nth/2 examples are in the seam fixtures beside
+% this file: Clausal Prolog refuses all three from 2.0 (operator rulings
+% 2026-11-28).
 
 % --8<-- [start:freeze_2_ex2]
 % Guard: X must be positive when bound
@@ -67,42 +68,6 @@ test("when ground") :-
     R == 'all ground'.
 % --8<-- [end:supported_conditions]
 
-% --8<-- [start:setup_call_cleanup_3_ex2]
-% Basic pattern: acquire, use, release
-with_lock(GOAL) :-
-    setup_call_cleanup(
-        assertz(held(lock)),
-        GOAL,
-        retract(held(lock))
-    ).
-
-% Cleanup runs once Call has no more solutions, so enumerate them all:
-test("cleanup releases the lock") :-
-    findall(L, with_lock(held(L)), LS),
-    LS == [lock],
-    findall(L2, held(L2), []).
-
-% Call fails — Cleanup still runs, overall fails
-test("scc call fails", fail) :-
-    with_lock(in_(_, [])).
-
-test("the lock is released after a failure") :-
-    findall(x, with_lock(in_(_, [])), []),
-    findall(L, held(L), []).
-% --8<-- [end:setup_call_cleanup_3_ex2]
-
-% --8<-- [start:call_cleanup_2_ex2]
-safe_query(GOAL) :-
-    call_cleanup(
-        call(GOAL),
-        (write('query finished'), nl)
-    ).
-
-test("safe query") :-
-    safe_query(in_(X, [1])),
-    X == 1.
-% --8<-- [end:call_cleanup_2_ex2]
-
 % --8<-- [start:count_all_2_ex2]
 % Count members
 test("count") :-
@@ -121,12 +86,13 @@ test("filtered") :-
 % --8<-- [end:count_all_2_ex2]
 
 % --8<-- [start:nesting_inside_meta_predicates]
-% (call_nth/2 is refused in Clausal Prolog from 2.0, operator ruling
-% 2026-11-28; its nesting examples are in the seam fixture.)
-% findall wrapping call_cleanup
-test("findall+call_cleanup") :-
-    findall(X, call_cleanup(in_(X, [10, 20, 30]), true), BAG),
-    BAG == [10, 20, 30].
+% (call_nth/2, setup_call_cleanup/3 and call_cleanup/2 are refused in Clausal
+% Prolog from 2.0, operator rulings 2026-11-28; their nesting examples are
+% in the seam fixtures.)
+% findall wrapping when
+test("findall+when") :-
+    findall(Y, (when(nonvar(X), Y = X), X = 7), BAG),
+    BAG == [7].
 
 % catch wrapping count_all whose goal throws
 test("catch+countall") :-

@@ -81,7 +81,7 @@ may define its own. A seam module is not ISO text and is not checked.
 
 | Category | Predicates |
 |---|---|
-| [Control Flow](#control-flow) | once/1 and `\+` (seam `not`; both refused in Clausal Prolog from 2.0), if_/3, throw/1, catch_recover/3, catch/3, halt/0,1, repeat/0, setup_call_cleanup/3, call_cleanup/2 |
+| [Control Flow](#control-flow) | once/1 and `\+` (seam `not`), setup_call_cleanup/3 and call_cleanup/2 (all four refused in Clausal Prolog from 2.0), if_/3, throw/1, catch_recover/3, catch/3, halt/0,1, repeat/0 |
 | [Coroutining](#coroutining) | freeze/2, when/2, frozen/2, call_residue_vars/2 |
 | [Meta-Predicates](#meta-predicates) | findall/3,4, bagof/3, setof/3, forall/2 and call_nth/2 (both refused in Clausal Prolog from 2.0), count_all/2 |
 | [Higher-Order Call](#higher-order-call) | call/1..8, call_goal/1..8 |
@@ -217,7 +217,7 @@ ISO 8.15.3: succeeds, and succeeds again on every backtrack, forever. It is an e
 ```text
 --8<-- "tests/fixtures/docs/builtins_sigs.txt:setup_call_cleanup_3"
 ```
-Deterministic resource management (`try/finally` for logic). Setup runs once (first solution only). Call runs normally. Cleanup runs **exactly once** regardless of how Call terminates — success, failure, or exception. If Setup fails, Cleanup does not run.
+Deterministic resource management (`try/finally` for logic). Setup runs once (first solution only). Call runs normally. Cleanup runs **exactly once** regardless of how Call terminates — success, failure, or exception. If Setup fails, Cleanup does not run. Setup is `once/1`, and Cleanup runs at a time only the execution decides: committed choice, which gives up monotonicity. **Refused in Clausal Prolog from 2.0** (operator ruling 2026-11-28), like `once/1`: a `.clausal` body that uses it does not load, and a goal built and called at run time (`call/N`, the goal of `findall/3`, `-g`) throws `error(existence_error(procedure, setup_call_cleanup/3), _)`. It remains in a `.pl` (full ISO) module, the seam and the Python API (see [Coroutining](coroutining.md#setup_call_cleanup3)).
 
 ??? info "Implementation & tests"
     **Python tests:** `tests/test_coroutining.py::TestSetupCallCleanup`
@@ -229,7 +229,7 @@ Deterministic resource management (`try/finally` for logic). Setup runs once (fi
 ```text
 --8<-- "tests/fixtures/docs/builtins_sigs.txt:call_cleanup_2"
 ```
-Sugar for `setup_call_cleanup(true, Call, Cleanup)` — no setup step, just guaranteed cleanup.
+Sugar for `setup_call_cleanup(true, Call, Cleanup)` — no setup step, just guaranteed cleanup. **Refused in Clausal Prolog from 2.0** with `setup_call_cleanup/3` (operator ruling 2026-11-28): a `.clausal` body that uses it does not load, and a goal built and called at run time throws `error(existence_error(procedure, call_cleanup/2), _)`. It remains in a `.pl` (full ISO) module, the seam and the Python API.
 
 ??? info "Implementation & tests"
     **Python tests:** `tests/test_coroutining.py::TestCallCleanup`

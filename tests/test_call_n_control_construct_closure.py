@@ -19,8 +19,9 @@ now a closure cell too.
 The Clausal Prolog (``.clausal``) surface auto-declares every functor a file
 uses, so it never had the bug; its twin here is a control, as are
 ``call(once, G)`` (a bare atom closure) and the existence errors that must
-stay.  Its ``forall``/``once`` closures are refused from 2.0 (operator ruling
-2026-11-28), so those two run on ``.pl`` instead.
+stay.  Its ``forall``, ``once``, ``call_nth``, ``setup_call_cleanup`` and
+``call_cleanup`` closures are refused from 2.0 (operator rulings 2026-11-28),
+so those run on ``.pl`` instead.
 
 Answers, Scryer 0.9 (``library(iso_ext)`` for forall/2) and Trealla, verified
 2026-10-13:
@@ -138,18 +139,22 @@ built_eval(G) :- G = eval_(1 + 2).
 """
 
 
-#: once/1 and forall/2 closures on the ``.pl`` surface: Clausal Prolog
-#: refuses \+/once/forall from 2.0 (operator ruling 2026-11-28), so its
-#: ``once_0``/``forall_1`` assert the refusal and this file runs them as ISO.
+#: once/1, forall/2, call_nth/2 and cleanup-pair closures on the ``.pl``
+#: surface: Clausal Prolog refuses all five from 2.0 (operator rulings
+#: 2026-11-28), so its ``once_0``/``forall_1``/``cn_1``/``scc_*``/``cc_1``
+#: assert the refusal and this file runs them as ISO.
 _PL_FORALL_ONCE = """
 g(1).
 g(2).
 forall_1(N) :- call(forall(g(X)), X > N).
 once_0(X) :- call(once, g(X)).
 cn_1(X) :- call(call_nth(g(X)), 2).
+scc_1(X) :- call(setup_call_cleanup(true), g(X), true).
+scc_2(X) :- call(setup_call_cleanup(true, g(X)), true).
+cc_1(X) :- call(call_cleanup(g(X)), true).
 """
 
-#: The surfaces that run once/1, forall/2 and call_nth/2.
+#: The surfaces that run once/1, forall/2, call_nth/2 and the cleanup pair.
 _RUN_FORALL_ONCE = ["seam_trampoline", "seam_shallow", "pl"]
 
 
@@ -326,13 +331,28 @@ def test_call_setof_closures(mod):
     assert _answers(mod, "set_2", Var()) == [(["a", "c"],)]
 
 
+@pytest.mark.parametrize("mod", _RUN_FORALL_ONCE, indirect=True)
 def test_call_setup_call_cleanup_closures(mod):
     assert _answers(mod, "scc_1", Var()) == [(1,), (2,)]
     assert _answers(mod, "scc_2", Var()) == [(1,), (2,)]
 
 
+@pytest.mark.parametrize("mod", _RUN_FORALL_ONCE, indirect=True)
 def test_call_call_cleanup_closure(mod):
     assert _answers(mod, "cc_1", Var()) == [(1,), (2,)]
+
+
+@pytest.mark.parametrize("mod", ["clausal"], indirect=True)
+def test_clausal_prolog_refuses_the_cleanup_pair_closures(mod):
+    """Clausal Prolog refuses setup_call_cleanup/3 and call_cleanup/2 from
+    2.0 (operator ruling 2026-11-28): call/N extends each closure to the
+    full form, and that goal is ``existence_error``."""
+    for name, want in (("scc_1", ("/", "setup_call_cleanup", 3)),
+                       ("scc_2", ("/", "setup_call_cleanup", 3)),
+                       ("cc_1", ("/", "call_cleanup", 2))):
+        with pytest.raises(LogicException) as info:
+            _answers(mod, name, Var())
+        assert _existence_pi(_deref_walk(info.value.term)) == want, name
 
 
 def test_call_freeze_closure(mod):

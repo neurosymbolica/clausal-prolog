@@ -42,8 +42,6 @@ m_bagof(R) :- catch((G = (q(_), !), bagof(x, G, L), R = L), error(E, _), R = E).
 m_setof(R) :- catch((G = (q(_), !), setof(x, G, L), R = L), error(E, _), R = E).
 m_aggregate_all(R) :- catch((G = (q(_), !), aggregate_all(count, G, L), R = L), error(E, _), R = E).
 m_catch(R) :- catch((G = (q(_), !), catch(G, foo, true), R = ran), error(E, _), R = E).
-m_scc(R) :- catch((G = (q(_), !), setup_call_cleanup(true, G, true), R = ran), error(E, _), R = E).
-m_call_cleanup(R) :- catch((G = (q(_), !), call_cleanup(G, true), R = ran), error(E, _), R = E).
 m_freeze(R) :- catch((G = (q(_), !), freeze(V, G), V = 1, R = ran), error(E, _), R = E).
 m_when(R) :- catch((G = (q(_), !), when(nonvar(V), G), V = 1, R = ran), error(E, _), R = E).
 m_phrase(R) :- catch((G = ([a], !), phrase(G, [a]), R = ran), error(E, _), R = E).
@@ -51,18 +49,20 @@ m_if_then(R) :- catch((G = (q(_) -> true), call(G), R = ran), error(E, _), R = E
 m_soft_cut(R) :- catch((G = ';'('*->'(q(_), true), true), call(G), R = ran), error(E, _), R = E).
 """
 
-# Clausal Prolog refuses \+/once/forall/call_nth from 2.0 (operator rulings
+# Clausal Prolog refuses \+/1, once/1, forall/2, call_nth/2,
+# setup_call_cleanup/3 and call_cleanup/2 from 2.0 (operator rulings
 # 2026-11-28), so a cut cannot reach .clausal through them: written, they
 # are refused at load (CL_NON_MONOTONE); built at run time (CL_META_NON_MONOTONE)
 # the control itself is the existence error, before its goal is converted.
-# A .pl module runs them and may cut; the seam's \+/once/forall rows are in
-# _seam_rows.
+# A .pl module runs them and may cut; the seam's rows are in _seam_rows.
 CL_NON_MONOTONE = """\
 q(1). q(2).
 m_not(R) :- catch((G = (q(_), !), (\\+ G, R = no ; R = yes)), error(E, _), R = E).
 m_once(R) :- catch((G = (q(_), !), once(G), R = ran), error(E, _), R = E).
 m_forall(R) :- catch((G = (q(_), !), forall(G, true), R = ran), error(E, _), R = E).
 m_call_nth(R) :- catch((G = (q(_), !), call_nth(G, 1), R = ran), error(E, _), R = E).
+m_scc(R) :- catch((G = (q(_), !), setup_call_cleanup(true, G, true), R = ran), error(E, _), R = E).
+m_call_cleanup(R) :- catch((G = (q(_), !), call_cleanup(G, true), R = ran), error(E, _), R = E).
 """
 CL_META_NON_MONOTONE = """\
 q(1). q(2).
@@ -70,6 +70,8 @@ m_not(R) :- catch((G = (q(_), !), H = (\\+ G), call(H), R = ran), error(E, _), R
 m_once(R) :- catch((G = (q(_), !), H = once(G), call(H), R = ran), error(E, _), R = E).
 m_forall(R) :- catch((G = (q(_), !), call(forall, G, true), R = ran), error(E, _), R = E).
 m_call_nth(R) :- catch((G = (q(_), !), call(call_nth, G, 1), R = ran), error(E, _), R = E).
+m_scc(R) :- catch((G = (q(_), !), call(setup_call_cleanup, true, G, true), R = ran), error(E, _), R = E).
+m_call_cleanup(R) :- catch((G = (q(_), !), call(call_cleanup, G, true), R = ran), error(E, _), R = E).
 """
 
 REFUSED = ("existence_error", "procedure", ("/", "!", 0))
@@ -78,6 +80,8 @@ NAF_REFUSED = ("existence_error", "procedure", ("/", "\\+", 1))
 ONCE_REFUSED = ("existence_error", "procedure", ("/", "once", 1))
 FORALL_REFUSED = ("existence_error", "procedure", ("/", "forall", 2))
 CALL_NTH_REFUSED = ("existence_error", "procedure", ("/", "call_nth", 2))
+SCC_REFUSED = ("existence_error", "procedure", ("/", "setup_call_cleanup", 3))
+CALL_CLEANUP_REFUSED = ("existence_error", "procedure", ("/", "call_cleanup", 2))
 PL_EDGE = ("permission_error", "access", "prolog_module", "plcut")
 
 
@@ -112,8 +116,7 @@ def test_runtime_built_cut_from_clausal_is_still_refused(native, ans):
 
 @pytest.mark.parametrize("row", [
     "callN", "univ", "var_goal", "call_call", "findall", "bagof", "setof",
-    "aggregate_all", "catch", "scc",
-    "call_cleanup", "freeze", "when", "phrase"])
+    "aggregate_all", "catch", "freeze", "when", "phrase"])
 def test_every_meta_call_of_clausal_refuses_a_runtime_cut(native, ans, row):
     mod = native.load("clcut_meta", CL_META, suffix=".clausal")
     assert ans(mod, "m_" + row) == [REFUSED], row
@@ -124,13 +127,16 @@ def test_clausal_refuses_written_naf_once_and_forall_at_load(native):
         native.load("clcut_nonmono", CL_NON_MONOTONE, suffix=".clausal")
     msg = str(ei.value)
     for what in ("`\\+` (negation as failure)", "`once/1` (committed choice)",
-                 "`forall/2` (negation as failure)", "`call_nth/2` (committed choice)"):
+                 "`forall/2` (negation as failure)", "`call_nth/2` (committed choice)",
+                 "`setup_call_cleanup/3` (committed choice)",
+                 "`call_cleanup/2` (committed choice)"):
         assert f"{what} is not provided in Clausal Prolog" in msg, msg
 
 
 @pytest.mark.parametrize("row, want", [
     ("not", NAF_REFUSED), ("once", ONCE_REFUSED), ("forall", FORALL_REFUSED),
-    ("call_nth", CALL_NTH_REFUSED)])
+    ("call_nth", CALL_NTH_REFUSED), ("scc", SCC_REFUSED),
+    ("call_cleanup", CALL_CLEANUP_REFUSED)])
 def test_clausal_refuses_runtime_naf_once_and_forall(native, ans, row, want):
     mod = native.load("clcut_meta_nonmono", CL_META_NON_MONOTONE,
                       suffix=".clausal")
@@ -483,8 +489,9 @@ def _meta_node_rows():
     ]
 
 
-#: The meta-calls a .clausal db refuses from 2.0 (operator ruling 2026-11-28).
-_CLAUSAL_REFUSES = {"once": ONCE_REFUSED, "forall": FORALL_REFUSED}
+#: The meta-calls a .clausal db refuses from 2.0 (operator rulings 2026-11-28).
+_CLAUSAL_REFUSES = {"once": ONCE_REFUSED, "forall": FORALL_REFUSED,
+                    "call_cleanup": CALL_CLEANUP_REFUSED}
 
 
 def test_solve_refuses_a_cut_node_under_a_meta_call(native, seam):
@@ -503,8 +510,9 @@ def test_solve_refuses_a_cut_node_under_a_meta_call(native, seam):
                 continue
             control = _CLAUSAL_REFUSES.get(label.split()[1].split("(")[0])
             if name == "clausal" and control:
-                # Clausal Prolog refuses \+/once/forall from 2.0 (operator
-                # ruling 2026-11-28): the row and its control are refused
+                # Clausal Prolog refuses \+/once/forall and the cleanup pair
+                # from 2.0 (operator rulings 2026-11-28): the row and its
+                # control are refused
                 for make in (mk, ctl):
                     with pytest.raises(LogicException) as ei:
                         list(solve(make(Var(), Var())[0], module=mod))

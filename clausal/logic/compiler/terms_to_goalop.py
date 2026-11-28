@@ -304,7 +304,8 @@ def _refuse_unless_cut_allowed(db: Any, construct: str) -> None:
 
 
 def _refuse_non_monotone(db: Any, name: str, arity: int) -> None:
-    """The one choke point for ``\\+``/1, once/1 and forall/2 on a ``.clausal``
+    """The one choke point for the non-monotone controls (``\\+``/1, once/1,
+    forall/2, call_nth/2, setup_call_cleanup/3, call_cleanup/2) on a ``.clausal``
     db (``call_body.non_monotone_allowed``; operator ruling 2026-11-28):
     load-time bodies and run-time meta-calls alike compile through here."""
     from clausal.logic.builtins.call_body import (  # noqa: PLC0415
@@ -651,11 +652,13 @@ def _convert_inner(goal: Any, db: Any) -> GoalOp:
                             args={"inner": inner, "count": count_arg})
         case nodes.Call(func=nodes.LoadName(name="setup_call_cleanup"),
                         args=[setup, call_g, cleanup], kwargs=[]):
+            _refuse_non_monotone(db, "setup_call_cleanup", 3)
             return MetaCall(kind="setup_call_cleanup", args={
                 "setup": setup, "call": call_g, "cleanup": cleanup,
             })
         case nodes.Call(func=nodes.LoadName(name="call_cleanup"),
                         args=[call_g, cleanup], kwargs=[]):
+            _refuse_non_monotone(db, "call_cleanup", 2)
             return MetaCall(kind="call_cleanup",
                             args={"call": call_g, "cleanup": cleanup})
         case nodes.Call(func=nodes.LoadName(name="freeze"),

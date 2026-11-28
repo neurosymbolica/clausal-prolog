@@ -1140,16 +1140,22 @@ class TestRuleClausesHandedBack:
                 "term_expansion(pd(X), (pd2(X) :- (X > 0 -> true ; fail)), S, S).\n"
                 "pd(1).\n"))
 
-    @pytest.mark.parametrize("goal", ["\\+ X > 1", "once(X > 0)",
-                                      "forall(X > 0, true)"])
+    @pytest.mark.parametrize("goal, exc", [
+        pytest.param(g, e, id=g) for g, e in [
+            ("\\+ X > 1", SyntaxError), ("once(X > 0)", SyntaxError),
+            ("forall(X > 0, true)", LogicException),
+            ("call_nth(X > 0, 1)", LogicException),
+            ("setup_call_cleanup(true, X > 0, true)", LogicException),
+            ("call_cleanup(X > 0, true)", LogicException)]])
     def test_clausal_a_non_monotone_goal_in_a_built_rule_is_refused(
-            self, tmp_path, goal):
-        """Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+            self, tmp_path, goal, exc):
+        """Clausal Prolog refuses \\+/1, once/1, forall/2, call_nth/2,
+        setup_call_cleanup/3 and call_cleanup/2 from 2.0 (operator rulings
         2026-11-28), built as written, at load: \\+ and once/1 by the front
-        end (SyntaxError), forall/2 -- a name a file may define -- by the goal
-        compiler (existence_error(procedure, forall/2))."""
-        with pytest.raises((SyntaxError, LogicException),
-                           match="is not provided in Clausal Prolog"):
+        end (SyntaxError); the four names a file may define by the goal
+        compiler, once the file is known not to define them
+        (existence_error(procedure, Name/Arity))."""
+        with pytest.raises(exc, match="is not provided in Clausal Prolog"):
             self._load(tmp_path, "te_rule_non_monotone", (
                 f"term_expansion(pd(X), (pd2(X) :- {goal}), S, S).\n"
                 "pd(1).\n"))

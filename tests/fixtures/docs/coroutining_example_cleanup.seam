@@ -1,0 +1,59 @@
+# Doc snippet fixtures for docs/coroutining.md, setup_call_cleanup/3 and
+# call_cleanup/2.  Clausal Prolog refuses both from 2.0 (operator ruling
+# 2026-11-28: Setup is once/1, and a Cleanup runs once, at a time only the
+# execution decides -- committed choice), so the examples are the seam's,
+# which keeps them.
+
+-dynamic(held/1)
+
+# --8<-- [start:setup_call_cleanup_3_ex2]
+# Basic pattern: acquire, use, release
+with_lock(GOAL) <- setup_call_cleanup(
+    assertz(held('lock')),
+    call(GOAL),
+    retract(held('lock')),
+)
+
+# Cleanup runs once Call has no more solutions, so enumerate them all:
+test("cleanup releases the lock") <- (
+    findall(L, with_lock(held(L)), LS),
+    LS is ['lock'],
+    findall(L2, held(L2), []),
+)
+
+# Call fails: Cleanup still runs, overall fails
+test("scc call fails", fail) <- with_lock(member(X_UNUSED, []))
+
+test("the lock is released after a failure") <- (
+    findall(1, with_lock(member(X_UNUSED, [])), []),
+    findall(L, held(L), []),
+)
+# --8<-- [end:setup_call_cleanup_3_ex2]
+
+# --8<-- [start:call_cleanup_2_ex2]
+safe_query(GOAL) <- call_cleanup(
+    call(GOAL),
+    (write('query finished'), nl),
+)
+
+test("safe query") <- (
+    safe_query(member(X, [1])),
+    X is 1,
+)
+# --8<-- [end:call_cleanup_2_ex2]
+
+# --8<-- [start:nesting]
+# findall wrapping call_cleanup
+test("findall+call_cleanup") <- (
+    findall(X, call_cleanup(in_(X, [10, 20, 30]), True), BAG),
+    BAG is [10, 20, 30],
+)
+
+# setup_call_cleanup inside catch: the cleanup runs, then the ball is re-raised
+test("catch+scc") <- (
+    catch(setup_call_cleanup(True, throw('oops'), assertz(held('cleaned'))),
+          'oops', R is 'caught'),
+    R is 'caught',
+    retract(held('cleaned')),
+)
+# --8<-- [end:nesting]

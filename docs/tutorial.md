@@ -392,7 +392,8 @@ unbound, because `member(5, List)` succeeds by building a list that contains
 5.
 
 From release 2.0, Clausal Prolog refuses `\+/1`, together with `once/1`,
-`forall/2` and `call_nth/2` (operator ruling 2026-11-28). A file that uses one does not load,
+`forall/2`, `call_nth/2`, `setup_call_cleanup/3` and `call_cleanup/2`
+(operator rulings 2026-11-28). A file that uses one does not load,
 and a goal built at run time that calls one raises
 `error(existence_error(procedure, (\+)/1), _)`. They still run in a `.pl`
 module, which is full ISO, and the seam spells negation `not Goal`. In

@@ -237,9 +237,10 @@ def test_a_dropped_import_gives_the_special_form_its_goals_back(
 
 def test_a_dropped_import_gives_clausal_prolog_the_refused_once_back(tree):
     """The ``.clausal`` twin of the test above: once the import is dropped,
-    ``once(X)`` is the special form again, which Clausal Prolog refuses --
-    at load, or (if the load lowers it as the import's data first) when
-    the goal is compiled to run."""
+    ``once(X)`` is the special form again, which Clausal Prolog refuses.
+    The load lowered it as the import's data, so the front end did not see
+    it; the goal compiler meets it while the load compiles t/1, and the
+    load fails with the run-time form of the refusal."""
     tag = "isd_refused"
     _definer(tree, ".clausal", f"{tag}_m", "once", 1, "X")
     tree.write(f"{tag}_u", ".clausal", f"""
@@ -249,20 +250,52 @@ def test_a_dropped_import_gives_clausal_prolog_the_refused_once_back(tree):
         :- use_module({tag}_m, []).
         :- end_module({tag}_u).""")
     from clausal.logic.exceptions import LogicException
-    try:
-        mod = tree.load(f"{tag}_u")
-    except SyntaxError as exc:
-        assert NON_MONOTONE_REFUSED in str(exc)
-        return
-    except LogicException as exc:
-        # the compiler meets the special form while the load compiles t/1
-        assert _deref_walk(exc.term)[1] == (
-            "existence_error", "procedure", ("/", "once", 1))
-        return
     with pytest.raises(LogicException) as info:
-        list(call("t", "true", module=mod))
+        tree.load(f"{tag}_u")
     assert _deref_walk(info.value.term)[1] == (
         "existence_error", "procedure", ("/", "once", 1))
+    assert NON_MONOTONE_REFUSED in str(info.value)
+
+
+def test_an_imported_call_nth_is_the_import_in_clausal_prolog(tree):
+    """call_nth/2 is no ISO built-in, so a ``.clausal`` module may define
+    and export it; the importer's ``call_nth(X, 7)`` is that predicate, in
+    the body and through ``call/1``, not the refused special form (Clausal
+    Prolog refuses call_nth/2 from 2.0, operator ruling 2026-11-28)."""
+    tree.write("isf_cn_m", ".clausal", """
+        :- module(isf_cn_m, [call_nth/2]).
+        call_nth(X, _) :- X = mine.
+        :- end_module(isf_cn_m).
+        """)
+    tree.write("isf_cn_u", ".clausal", """
+        :- module(isf_cn_u, [body/1, univ/1]).
+        :- use_module(isf_cn_m, [call_nth/2]).
+        body(X) :- call_nth(X, 7).
+        univ(X) :- G = call_nth(X, 7), call(G).
+        :- end_module(isf_cn_u).
+        """)
+    mod = tree.load("isf_cn_u")
+    assert _xs(mod, "body") == ["mine"]
+    assert _xs(mod, "univ") == ["mine"]
+
+
+def test_an_imported_once_inside_call_1_is_the_import_in_clausal_prolog(
+        tree):
+    """once/1 is an ISO built-in, so only a seam module can define and
+    export it (``_definer``); a ``.clausal`` module that imports it may
+    write ``call(once(X))``: the import is called, where the special form
+    written there is refused at load (``call((q, !))``'s rule).
+    ``test_the_body_runs_the_import_as_call_n_does`` covers ``call(once,
+    X)`` and ``G = once(X), call(G)``."""
+    _definer(tree, ".clausal", "isf_oc_m", "once", 1, "X")
+    tree.write("isf_oc_u", ".clausal", """
+        :- module(isf_oc_u, [callin/1]).
+        :- use_module(isf_oc_m, [once/1]).
+        callin(X) :- call(once(X)).
+        :- end_module(isf_oc_u).
+        """)
+    mod = tree.load("isf_oc_u")
+    assert _xs(mod, "callin") == ["mine"]
 
 
 @pytest.mark.parametrize("suffix", SURFACES)

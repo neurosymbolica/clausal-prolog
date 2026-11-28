@@ -70,6 +70,10 @@ NON_MONOTONE_ROWS = [
     ("r_findonce", "p(L) :- findall(X, once(q(X)), L).",
      "`once/1` (committed choice)"),
     ("r_notcut", "p(X) :- q(X), \\+ !.", "`\\+` (negation as failure)"),
+    ("r_findnaf", "p(L) :- findall(X, (q(X), \\+ X = 2), L).",
+     "`\\+` (negation as failure)"),
+    ("r_catchnaf", "p(X) :- X = 3, catch(\\+ q(X), _, true).",
+     "`\\+` (negation as failure)"),
 ]
 
 
@@ -88,7 +92,7 @@ def test_the_non_monotone_controls_are_refused_on_the_clausal_surface(
 #: findall(X, p(X), R) over ``q(1). q(2).`` and the row's body, as ISO.
 NON_MONOTONE_PL_ANSWERS = {
     "r_naf": [1], "r_once": [1], "r_forall": ["ok"], "r_findonce": [[1]],
-    "r_notcut": [],
+    "r_notcut": [], "r_findnaf": [[1]], "r_catchnaf": [3],
 }
 
 

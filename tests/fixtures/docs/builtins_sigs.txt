@@ -39,11 +39,11 @@ repeat
 --8<-- [end:repeat_0]
 
 --8<-- [start:setup_call_cleanup_3]
-setup_call_cleanup(+Setup, +Call, +Cleanup)
+setup_call_cleanup(+Setup, +Call, +Cleanup)    % refused in Clausal Prolog from 2.0
 --8<-- [end:setup_call_cleanup_3]
 
 --8<-- [start:call_cleanup_2]
-call_cleanup(+Call, +Cleanup)
+call_cleanup(+Call, +Cleanup)    % refused in Clausal Prolog from 2.0
 --8<-- [end:call_cleanup_2]
 
 
@@ -85,7 +85,7 @@ forall(+Cond, +Action)    % refused in Clausal Prolog from 2.0
 --8<-- [end:forall_2]
 
 --8<-- [start:call_nth_2]
-call_nth(+Goal, +N)
+call_nth(+Goal, +N)    % refused in Clausal Prolog from 2.0
 --8<-- [end:call_nth_2]
 
 --8<-- [start:count_all_2]

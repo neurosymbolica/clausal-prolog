@@ -111,8 +111,9 @@ test("0 <= 1") :-
 test("1 <= 2") :-
     leq([[]], [[[]]]).
 
-% A negative test is test(Name, fail): Clausal Prolog refuses \+/once/forall
-% from 2.0 (operator ruling 2026-11-28).
+% A negative test is test(Name, fail): Clausal Prolog refuses \+, once/1,
+% forall/2, call_nth/2, setup_call_cleanup/3 and call_cleanup/2 from 2.0
+% (operator rulings 2026-11-28).
 test("not 2 <= 1", fail) :-
     leq([[[]]], [[]]).
 

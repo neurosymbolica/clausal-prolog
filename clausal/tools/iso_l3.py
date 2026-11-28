@@ -146,6 +146,8 @@ _REFUSED_NON_MONOTONE = {
     ("once", 1): "`once/1` (committed choice)",
     ("forall", 2): "`forall/2` (negation as failure)",
     ("call_nth", 2): "`call_nth/2` (committed choice)",
+    ("setup_call_cleanup", 3): "`setup_call_cleanup/3` (committed choice)",
+    ("call_cleanup", 2): "`call_cleanup/2` (committed choice)",
 }
 
 #: Goal-argument positions the compiler lowers AS GOALS (``terms_to_goalop``
@@ -872,8 +874,8 @@ class _ClauseLowering:
         return self._aside(lambda: self._goal_args(name, args, spans))
 
     def _refuses_non_monotone(self, key) -> bool:
-        """``\\+``/1, once/1 or forall/2 in a Clausal Prolog file (operator
-        ruling 2026-11-28; ``.pl`` keeps them)."""
+        """A :data:`_REFUSED_NON_MONOTONE` construct in a Clausal Prolog file
+        (operator rulings 2026-11-28; ``.pl`` keeps them)."""
         return not self._cut_allowed and key in _REFUSED_NON_MONOTONE
 
     def _imports(self, name) -> bool:

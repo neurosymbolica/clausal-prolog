@@ -168,8 +168,9 @@ An uncaught error prints the term first, as Scryer does:
 ### [Meta-predicates](meta_predicates.md)
 
 [`findall/3`, `bagof/3`, `setof/3`](meta_predicates.md) and
-[`call/1..8`](higher_order.md) are builtins. `forall/2`, `\+/1`, `once/1`
-and `call_nth/2` are not: from 2.0 Clausal Prolog refuses them (see
+[`call/1..8`](higher_order.md) are builtins. `forall/2`, `\+/1`, `once/1`,
+`call_nth/2`, `setup_call_cleanup/3` and `call_cleanup/2` are not: from 2.0
+Clausal Prolog refuses them (see
 [No cut, by design](#no-cut-by-design) below); write `findall/3` with
 `maplist/2` for `forall/2`.
 
@@ -239,9 +240,11 @@ Where you would use a cut or `->`, Clausal Prolog offers:
 - **[First-argument indexing](indexing.md)** — automatic, so the green cuts
   that only removed a choice point are unnecessary
 
-From 2.0, `\+/1`, `once/1`, `forall/2` and `call_nth/2` are refused too
-(operator ruling 2026-11-28): they commit to a first solution or test by
-failure, so they are not monotone (`call_nth(G, 1)` is `once(G)`). A body
+From 2.0, `\+/1`, `once/1`, `forall/2`, `call_nth/2`, `setup_call_cleanup/3`
+and `call_cleanup/2` are refused too (operator rulings 2026-11-28): they
+commit to a first solution or test by failure, so they are not monotone
+(`call_nth(G, 1)` is `once(G)`; a Setup is `once/1`, and a Cleanup runs once,
+at a time only the execution decides). A body
 that uses one does not load:
 
 ```text
@@ -251,10 +254,13 @@ module, which runs it as ISO
 ```
 
 A goal built and called at run time raises
-`error(existence_error(procedure, (\+)/1), _)` (and likewise `once/1`,
-`forall/2` and `call_nth/2`), what an ISO system answers for a procedure it
-does not provide. All four still run in a `.pl` module, which is full ISO,
-and the seam keeps `not Goal`, `once()` and `call_nth()`. In Clausal Prolog,
+`error(existence_error(procedure, (\+)/1), _)` (and likewise the other
+five), what an ISO system answers for a procedure it does not provide. All
+six still run in a `.pl` module, which is full ISO, and the seam keeps
+`not Goal`, `once()`, `call_nth()` and the cleanup pair. `memberchk/2` and
+`\=/2` stay (sound on ground terms; `memberd/2` and `dif/2` when an
+argument can be unbound), as does `call_with_time_limit/2`, a resource
+guard. In Clausal Prolog,
 use the forms above: `dif/2` for `\+ X = Y`, `if_/3`, a deterministic
 predicate for `once/1`, `findall/3` with `maplist/2` for `forall/2`, and
 `findall/3` with `nth1/3` for `call_nth/2`. A test that a goal fails is

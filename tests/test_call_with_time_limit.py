@@ -30,9 +30,8 @@ PROGRAM = """
 :- module(tl, [spin/0, answers/2, first/2, nested/1, inner_caught/1,
                inner_own/1, catch_all/1, err/3, kept/2, attrs/2, db/1,
                t/1, all_t/1, limited_t/1, fails/1, throws/1, retimed/1,
-               tiny/1, cleaned/2, plain_cleaned/2, done_list/1, huge/1]).
+               tiny/1, huge/1]).
 :- dynamic(fact/1).
-:- dynamic(done/1).
 :- table(t/1).
 spin :- spin(0).
 spin(N) :- N1 is N + 1, spin(N1).
@@ -67,8 +66,24 @@ limited_t(R) :- catch(call_with_time_limit(0.15, all_t(_)), B, R = B).
 fails(L) :- findall(x, call_with_time_limit(1, fail), L).
 throws(R) :- catch(call_with_time_limit(1, throw(mine)), B, R = B).
 tiny(R) :- catch(call_with_time_limit(1.0e-9, spin), B, R = B).
-% The cleanup of setup_call_cleanup/3 runs while the ball unwinds: it
-% must run to its end, as it does for an ordinary ball.
+huge(R) :- catch(call_with_time_limit(1.0e300, true), B, R = B), (var(R), R = ok ; nonvar(R)).
+retimed(R) :- catch(call_with_time_limit(0.2, spin), B, true),
+              call_with_time_limit(1, R = B).
+:- end_module(tl).
+"""
+
+
+# The cleanup of setup_call_cleanup/3 runs while the ball unwinds: it must
+# run to its end, as it does for an ordinary ball.  Clausal Prolog refuses
+# setup_call_cleanup/3 from 2.0 (operator ruling 2026-11-28), so these rows
+# are a ``.pl`` (full ISO) module, where the construct remains.
+CLEANUP_PROGRAM = """
+:- module(tl_cleanup, [cleaned/2, plain_cleaned/2, done_list/1]).
+:- dynamic(done/1).
+spin :- spin(0).
+spin(N) :- N1 is N + 1, spin(N1).
+busy(0).
+busy(N) :- N > 0, N1 is N - 1, busy(N1).
 cleaned(N, R) :- retractall(done(_)),
     catch(call_with_time_limit(0.05,
               setup_call_cleanup(true, spin, (busy(N), assertz(done(N))))),
@@ -77,10 +92,6 @@ plain_cleaned(N, R) :- retractall(done(_)),
     catch(setup_call_cleanup(true, throw(x), (busy(N), assertz(done(N)))),
           B, R = B).
 done_list(L) :- findall(N, done(N), L).
-huge(R) :- catch(call_with_time_limit(1.0e300, true), B, R = B), (var(R), R = ok ; nonvar(R)).
-retimed(R) :- catch(call_with_time_limit(0.2, spin), B, true),
-              call_with_time_limit(1, R = B).
-:- end_module(tl).
 """
 
 
@@ -89,6 +100,14 @@ def tl(tmp_path_factory):
     d = tmp_path_factory.mktemp("cwtl")
     p = d / "tl.clausal"
     p.write_text(textwrap.dedent(PROGRAM))
+    return load_clausal_module(str(p))
+
+
+@pytest.fixture(scope="module")
+def tl_cleanup(tmp_path_factory):
+    d = tmp_path_factory.mktemp("cwtl_cleanup")
+    p = d / "tl_cleanup.pl"
+    p.write_text(textwrap.dedent(CLEANUP_PROGRAM))
     return load_clausal_module(str(p))
 
 
@@ -240,16 +259,17 @@ def test_an_inner_limit_is_its_own_to_catch(tl):
 
 
 @pytest.mark.parametrize("n", [20000, 200000])
-def test_cleanup_runs_to_its_end_while_the_ball_unwinds(tl, n):
+def test_cleanup_runs_to_its_end_while_the_ball_unwinds(tl_cleanup, n):
     """Once the alarm has been raised into the goal (and not swallowed), it
     does not strike again: setup_call_cleanup/3's cleanup completes, as for
-    an ordinary ball."""
+    an ordinary ball.  (A ``.pl`` module: Clausal Prolog refuses
+    setup_call_cleanup/3 from 2.0, operator ruling 2026-11-28.)"""
     R, L = Var(), Var()
-    assert first_answer(("plain_cleaned", n, R), R, tl) == "x"
-    assert first_answer(("done_list", L), L, tl) == [n]
+    assert first_answer(("plain_cleaned", n, R), R, tl_cleanup) == "x"
+    assert first_answer(("done_list", L), L, tl_cleanup) == [n]
     R, L = Var(), Var()
-    assert first_answer(("cleaned", n, R), R, tl) == BALL
-    assert first_answer(("done_list", L), L, tl) == [n]
+    assert first_answer(("cleaned", n, R), R, tl_cleanup) == BALL
+    assert first_answer(("done_list", L), L, tl_cleanup) == [n]
     clean_alarm()
 
 
