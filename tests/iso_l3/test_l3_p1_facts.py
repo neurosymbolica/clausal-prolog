@@ -76,16 +76,14 @@ def l3_env(tmp_path, monkeypatch):
 
 
 def _answers(name, arity=2, *, module=None):
-    """P2: a cell goal carries no module and ``query`` refuses to guess one
+    """P2: a cell goal carries no module and ``solve`` refuses to guess one
     (R-P2-2, module locality), so the caller passes the module *name* is
     defined in.  After the W4b-2d flip the module attribute is a handle, not
     a callable class, so the goal is the plain cell ``(name, *vars)``."""
-    from clausal.logic.solve import query
+    from clausal.logic.solve import solve
     from clausal.logic.variables import Var
     vs = [Var() for _ in range(arity)]
-    names = [f"v{i}" for i in range(arity)]
-    return [tuple(s[n] for n in names)
-            for s in query((name, *vs), dict(zip(names, vs)), module)]
+    return [tuple(v.value for v in vs) for _ in solve((name, *vs), module)]
 
 
 def test_P1_iso_facts_answer_identically_to_the_seam_twin(l3_env):

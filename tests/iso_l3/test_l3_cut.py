@@ -152,20 +152,20 @@ def test_zero_arity_and_multi_arity_rows(native, ans):
     mod = native.load("l3_cut_0", SRC)
     assert ans(mod, "a10", 0) == [()]
     assert ans(mod, "deep", 0) == [()]
-    from clausal.logic.solve import query
+    from clausal.logic.solve import solve
     from clausal.logic.variables import Var
     m, x, y = Var(), Var(), Var()
-    assert [r["M"] for r in query(("max", 3, 2, m), {"M": m}, mod)] == [3]
-    assert list(query(("max", 3, 2, 2), {}, mod)) == [{}]
-    assert [r["N"] for r in query(("cnt", 5, x), {"N": x}, mod)] == [5]
-    assert list(query(("cnt", 0, 3), {}, mod)) == [{}]
-    assert [(r["X"], r["Y"]) for r in query(("w", x, y), {"X": x, "Y": y}, mod)] == [(1, 1), (1, 2), (1, 3)]
-    assert [r["X"] for r in query(("one", "a", x), {"X": x}, mod)] == [1]
-    assert [r["X"] for r in query(("one", "b", x), {"X": x}, mod)] == [2, 3]
-    assert [(r["X"], r["Y"]) for r in query(("one", x, y), {"X": x, "Y": y}, mod)] == [("a", 1)]
-    assert list(query(("phrase", "g", ["x", "z"]), {}, mod)) == [{}]
-    assert list(query(("phrase", "g", ["x", "y"]), {}, mod)) == []
-    assert list(query(("phrase", "g", ["y"]), {}, mod)) == [{}]
+    assert [m.value for _ in solve(("max", 3, 2, m), mod)] == [3]
+    assert [{} for _ in solve(("max", 3, 2, 2), mod)] == [{}]
+    assert [x.value for _ in solve(("cnt", 5, x), mod)] == [5]
+    assert [{} for _ in solve(("cnt", 0, 3), mod)] == [{}]
+    assert [(x.value, y.value) for _ in solve(("w", x, y), mod)] == [(1, 1), (1, 2), (1, 3)]
+    assert [x.value for _ in solve(("one", "a", x), mod)] == [1]
+    assert [x.value for _ in solve(("one", "b", x), mod)] == [2, 3]
+    assert [(x.value, y.value) for _ in solve(("one", x, y), mod)] == [("a", 1)]
+    assert [{} for _ in solve(("phrase", "g", ["x", "z"]), mod)] == [{}]
+    assert [{} for _ in solve(("phrase", "g", ["x", "y"]), mod)] == []
+    assert [{} for _ in solve(("phrase", "g", ["y"]), mod)] == [{}]
 
 
 @pytest.mark.parametrize("body", ["!", "q, !", "call(!)", "( q ; ! )"])

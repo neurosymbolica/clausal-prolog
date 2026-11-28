@@ -101,11 +101,11 @@ def _load_src(name: str, src: str):
 
 def _query_p(mod, argvar):
     """Run p(X) over a loaded module, returning the single bound value."""
-    from clausal.logic.solve import query
+    from clausal.logic.solve import solve
     lm = mod.__dict__["$module"]
     v = Var()
     goal = Call(func=LoadName(name="p"), args=[v], kwargs=[])
-    rows = list(query(goal, {"x": v}, lm))
+    rows = [{"x": v.value} for _ in solve(goal, lm)]
     return [r["x"] for r in rows]
 
 

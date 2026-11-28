@@ -10,7 +10,7 @@ import pytest
 
 from clausal.logic.atoms import mint
 from clausal.logic.cells import chars
-from clausal.logic.solve import call, query
+from clausal.logic.solve import call
 from clausal.logic.variables import Var, deref, Trail
 from clausal.import_hook import _load_module
 from tests._suffix import SEAM

@@ -56,3 +56,39 @@ class TestTheAtomBoundaryClassIsGone:
         assert sum(1 for _ in clausal.solve(("atom", 1), module=m)) == 0
         assert is_atom("x") and clausal.atom is not None
 
+
+class TestQueryIsGone:
+    """``query(goal, variables, module)`` (``DeprecationWarning`` through
+    1.x).  The replacement is ``solve(...)``, reading ``Var.value``."""
+
+    def test_not_importable_from_the_package_or_from_solve(self):
+        with pytest.raises(ImportError):
+            from clausal import query  # noqa: F401
+        with pytest.raises(ImportError):
+            from clausal.logic.solve import query  # noqa: F401
+
+    @pytest.mark.parametrize("where", ["clausal", "clausal.logic.solve"])
+    def test_reading_the_attribute_names_the_replacement(self, where):
+        import importlib
+        mod = importlib.import_module(where)
+        with pytest.raises(AttributeError) as ei:
+            mod.query  # noqa: B018
+        msg = str(ei.value)
+        assert "removed in 2.0" in msg
+        assert 'solve(("pred", X := Var()), module=m)' in msg
+        assert 'call("pred", X := Var(), module=m)' in msg
+        assert "Var.value" in msg
+        assert not hasattr(mod, "query") and "query" not in mod.__all__
+
+    def test_other_missing_names_get_the_ordinary_error(self):
+        import clausal
+        with pytest.raises(AttributeError, match="has no attribute 'no_such_name'"):
+            clausal.no_such_name  # noqa: B018
+
+    def test_the_replacement_idiom(self):
+        """What the removed function did, spelled with solve and Var.value."""
+        from clausal import Var, solve, Module
+        m = Module("_rm_query")
+        X = Var()
+        rows = [{"X": X.value} for _ in solve(("member", X, [1, 2]), module=m)]
+        assert rows == [{"X": 1}, {"X": 2}]

@@ -1146,12 +1146,12 @@ class TestTabledIteCondition:
         """check_path(3, R) with tabled path(1,3) reachable → 'reachable'."""
         # nv
         mod = self._load_fixture("tabled_ite.seam")
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
 
         logic_mod = mod.__dict__["$module"]
         r = Var()
         goal = Call(func=LoadName(name="check_path"), args=[3, r], kwargs=[])
-        results = list(query(goal, {"r": r}, logic_mod))
+        results = [{"r": r.value} for _ in solve(goal, logic_mod)]
         labels = [res["r"] for res in results]
         assert mint("reachable") in labels
 
@@ -1159,12 +1159,12 @@ class TestTabledIteCondition:
         """check_path(99, R) with tabled path(1,99) unreachable → 'unreachable'."""
         # nv
         mod = self._load_fixture("tabled_ite.seam")
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
 
         logic_mod = mod.__dict__["$module"]
         r = Var()
         goal = Call(func=LoadName(name="check_path"), args=[99, r], kwargs=[])
-        results = list(query(goal, {"r": r}, logic_mod))
+        results = [{"r": r.value} for _ in solve(goal, logic_mod)]
         labels = [res["r"] for res in results]
         assert mint("unreachable") in labels
         assert mint("reachable") not in labels
@@ -1187,19 +1187,19 @@ class TestIteImportIntegration:
         """Import classify predicate and query with ground values."""
         # nv
         mod = self._load_fixture("reified_max.seam")
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
 
         logic_mod = mod.__dict__["$module"]
 
         l = Var()
         goal = Call(func=LoadName(name="classify"), args=[5, l], kwargs=[])
-        results = list(query(goal, {"l": l}, logic_mod))
+        results = [{"l": l.value} for _ in solve(goal, logic_mod)]
         labels = [r["l"] for r in results]
         assert mint("positive") in labels
 
         l2 = Var()
         goal2 = Call(func=LoadName(name="classify"), args=[-3, l2], kwargs=[])
-        results2 = list(query(goal2, {"l": l2}, logic_mod))
+        results2 = [{"l": l2.value} for _ in solve(goal2, logic_mod)]
         labels2 = [r["l"] for r in results2]
         assert mint("negative") in labels2
 
@@ -1211,12 +1211,12 @@ class TestIteImportIntegration:
         """
         # nv
         mod = self._load_fixture("reified_memberd.seam")
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
 
         logic_mod = mod.__dict__["$module"]
 
         goal = Call(func=LoadName(name="memberd"), args=[1, [1, 2, 3]], kwargs=[])
-        results = list(query(goal, {}, logic_mod))
+        results = [{} for _ in solve(goal, logic_mod)]
         # Ground element present → exactly one solution (deterministic)
         assert len(results) == 1
 
@@ -1224,25 +1224,25 @@ class TestIteImportIntegration:
         """memberd(99, [1,2,3]) — ground element not in list → no solutions."""
         # nv
         mod = self._load_fixture("reified_memberd.seam")
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
 
         logic_mod = mod.__dict__["$module"]
 
         goal = Call(func=LoadName(name="memberd"), args=[99, [1, 2, 3]], kwargs=[])
-        results = list(query(goal, {}, logic_mod))
+        results = [{} for _ in solve(goal, logic_mod)]
         assert len(results) == 0
 
     def test_memberd_unbound_enumerates(self):
         """memberd(X, [a, b, c]) — unbound X enumerates all elements."""
         # nv
         mod = self._load_fixture("reified_memberd.seam")
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
 
         logic_mod = mod.__dict__["$module"]
 
         x = Var()
         goal = Call(func=LoadName(name="memberd"), args=[x, ["a", "b", "c"]], kwargs=[])
-        results = list(query(goal, {"x": x}, logic_mod))
+        results = [{"x": x.value} for _ in solve(goal, logic_mod)]
         vals = {r["x"] for r in results}
         assert vals == {"a", "b", "c"}
 
@@ -1254,13 +1254,13 @@ class TestIteImportIntegration:
         """
         # nv
         mod = self._load_fixture("reified_memberd.seam")
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
 
         logic_mod = mod.__dict__["$module"]
 
         x = Var()
         goal = Call(func=LoadName(name="memberd"), args=[x, [1, 1, 2]], kwargs=[])
-        results = list(query(goal, {"x": x}, logic_mod))
+        results = [{"x": x.value} for _ in solve(goal, logic_mod)]
         vals = [r["x"] for r in results]
         # Should not yield duplicate 1s
         assert vals.count(1) == 1
@@ -1429,11 +1429,11 @@ class TestOnceClausal:
         if not os.path.exists(fixture):
             pytest.skip("once_member.seam fixture not created yet")
         mod = _load_module("once_member", fixture)
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
 
         logic_mod = mod.__dict__["$module"]
         x = Var()
         goal = Call(func=LoadName(name="first_member"), args=[x, [10, 20, 30]], kwargs=[])
-        results = list(query(goal, {"x": x}, logic_mod))
+        results = [{"x": x.value} for _ in solve(goal, logic_mod)]
         assert len(results) == 1
         assert results[0]["x"] == 10

@@ -15,7 +15,7 @@ import pytest
 from clausal.logic.atoms import mint
 import clausal.import_hook
 from clausal.import_hook import _load_module
-from clausal.logic.solve import call, query, solve
+from clausal.logic.solve import call, solve
 from clausal.logic.variables import Var, Trail, deref
 from clausal.logic.compiler.terms_to_ast import _dotted_name_from_loadattr
 from clausal.terms import LoadName, LoadAttr, Call as AstCall

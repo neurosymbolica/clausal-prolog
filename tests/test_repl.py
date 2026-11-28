@@ -234,26 +234,3 @@ def test_user_predicate_cell_goal_and_qualified_cell(tmp_path):
     assert list(Solutions(mod.ok, module=mod)._iter) == [{}]
 
 
-# ── query()'s deprecation text names the ruled form ───────────────────────────
-
-def test_query_deprecation_warning_recommends_solve_and_call():
-    import warnings
-    from clausal import Module, Var, query, between
-    X = Var()
-    with warnings.catch_warnings(record=True) as w:
-        warnings.simplefilter("always")
-        list(query(between(1, 1, X), {"X": X}, Module("repl_query_warn")))
-    msgs = [str(x.message) for x in w
-            if issubclass(x.category, DeprecationWarning)]
-    assert len(msgs) == 1, msgs
-    msg = msgs[0]
-    assert 'solve(("pred", X := Var()), module=m)' in msg
-    assert 'call("pred", X := Var(), module=m)' in msg
-    assert "for trail in pred(X := Var())" not in msg
-
-
-def test_query_docstring_does_not_recommend_iterating_a_call():
-    from clausal.logic.solve import query
-    doc = query.__doc__
-    assert "for trail in greeting(X := Var())" not in doc
-    assert 'solve(("greeting", X := Var()), module=m)' in doc

@@ -113,13 +113,12 @@ def test_retract_matches_the_cut_and_if_then_else(native, ans):
 def test_solve_from_python_runs_cut_in_a_pl_module(native):
     """Ruling Q2: a Python entry point runs cut when the module is .pl."""
     mod = native.load("l3_cut_meta_solve", SRC)
-    from clausal.logic.solve import query
+    from clausal.logic.solve import solve
     from clausal.logic.variables import Var
     x = Var()
-    assert [r["X"] for r in query((",", ("p", x), "!"), {"X": x}, mod)] == [1]
+    assert [x.value for _ in solve((",", ("p", x), "!"), mod)] == [1]
     y = Var()
-    assert [r["Y"] for r in query(
-        (";", ("->", ("p", y), "true"), ("=", y, "none")), {"Y": y}, mod)] == [1]
+    assert [y.value for _ in solve((";", ("->", ("p", y), "true"), ("=", y, "none")), mod)] == [1]
 
 
 def test_clausal_caller_still_refuses(native, ans):

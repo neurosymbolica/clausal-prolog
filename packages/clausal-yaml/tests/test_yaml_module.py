@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from clausal.logic.solve import call, query
+from clausal.logic.solve import call
 from clausal.logic.variables import Var, deref, Trail
 from clausal.import_hook import _load_module
 from clausal._suffixes import SEAM_SUFFIX

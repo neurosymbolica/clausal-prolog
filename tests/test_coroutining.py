@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from clausal.logic.database import Clause, Database, Module
-from clausal.logic.solve import call, solve, query, once, _deref_walk
+from clausal.logic.solve import call, solve, once, _deref_walk
 from clausal.logic.variables import Var, Trail, deref, unify
 from clausal import cell_functor
 from clausal.logic.exceptions import LogicException

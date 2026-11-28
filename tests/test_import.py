@@ -338,14 +338,14 @@ def test_call_reach_no_solution():
 def test_query_reach_ground_via_api():
     """query() works on a ground reach query."""
     # nv
-    from clausal.logic.solve import query
+    from clausal.logic.solve import solve
     from clausal.terms import Call, LoadName
 
     mod = _load_fixture("edge_graph.seam")
     logic_mod = mod.__dict__["$module"]
 
     goal = Call(func=LoadName(name="reach"), args=[1, 3], kwargs=[])
-    results = list(query(goal, {}, logic_mod))
+    results = [{} for _ in solve(goal, logic_mod)]
     assert len(results) >= 1
 
 

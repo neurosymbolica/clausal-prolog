@@ -4,10 +4,9 @@ Public API
 ----------
 solve(goal, module=None, trail=None)             → Iterator[Trail]
 once(goal, module=None, trail=None)              → Trail | None
-query(goal, variables, module=None, trail=None)  → Iterator[dict[str, Any]]
 call(functor, *args, module, trail=None)         → Iterator[Trail]
 
-The ``module`` argument is optional for ``solve``, ``once``, and ``query``:
+The ``module`` argument is optional for ``solve`` and ``once``:
 when omitted, the module is inferred from the PredicateMeta classes in the
 goal term.  You can also pass an imported ``.clausal`` Python module directly
 (e.g. ``import hello; solve(("greeting", X), module=hello)``), or its dotted name as a
@@ -32,8 +31,10 @@ bindings via ``deref()`` on their original Var objects after each solution.
 ``once`` returns the Trail for the first solution (bindings still live),
 or None if the goal fails.
 
-``query`` wraps solve and fully dereferences a named set of variables,
-returning a plain dict per solution.
+(``query(goal, variables, module)``, which wrapped ``solve`` and yielded a
+dict per solution, was deprecated through 1.x and removed in 2.0 -- operator
+ruling 2026-11-28; ``__getattr__`` below says so to a caller that still
+reaches for it.)
 
 ``call`` drives a named predicate's compiled dispatch function directly.
 The user passes Var objects as args.  This is the fastest path for simple
@@ -2464,57 +2465,6 @@ def _prepare_solve(goal, module, trail):
     return dispatch_fn, trail
 
 
-def query(
-    goal: Any,
-    variables: dict[str, Var],
-    module=None,
-    trail: Trail | None = None,
-) -> Iterator[dict[str, Any]]:
-    """Solve goal and yield one fully-dereferenced binding dict per solution.
-
-    .. deprecated::
-        Prefer ``solve`` (or ``call``) with the goal as a cell and the module
-        that answers it, reading ``Var.value``::
-
-            for trail in solve(("greeting", X := Var()), module=m):
-                print(X.value)
-
-            for trail in call("greeting", X := Var(), module=m):
-                print(X.value)
-
-        Do NOT iterate a goal built by calling a predicate from Python:
-        ``m.greeting`` is a handle (a ``str``) and a builtin's term constructor such as
-        ``clausal.between(1, 3, X)`` builds a CELL (a tuple), so
-        ``for _ in between(1, 3, X)`` walks the tuple's elements and never
-        runs the goal.
-
-    Parameters
-    ----------
-    goal:      goal term (embed the same Var objects as values of variables)
-    variables: mapping of name → Var whose bindings to capture each solution
-    module:    Module, imported .clausal Python module, or None (auto-inferred)
-    trail:     optional Trail (fresh if not provided)
-
-    Yields
-    ------
-    dict mapping each name in variables to its fully-dereferenced value.
-    Unbound Vars remain as Var objects in the dict.
-    """
-    import warnings
-    warnings.warn(
-        "query() is deprecated. Solve the goal as a cell with the module "
-        "that answers it, and use Var.value:\n"
-        "  for trail in solve((\"pred\", X := Var()), module=m): "
-        "print(X.value)\n"
-        "  for trail in call(\"pred\", X := Var(), module=m): "
-        "print(X.value)",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    for _ in solve(goal, module, trail):
-        yield {name: _deref_walk(var) for name, var in variables.items()}
-
-
 def once(
     goal: Any,
     module=None,
@@ -2773,9 +2723,24 @@ __all__ = [
     "call_with_last",
     "solve",
     "solve_with_last",
-    "query",
     "query_wfs",
     "once",
     "resolve_module",
     "_deref_walk",
 ]
+
+
+_QUERY_REMOVED = (
+    "query(goal, variables, module) was removed in 2.0 (deprecated through "
+    "1.x; operator ruling 2026-11-28). Solve the goal as a cell with the "
+    "module that answers it, and read Var.value:\n"
+    "  for trail in solve((\"pred\", X := Var()), module=m): print(X.value)\n"
+    "  for trail in call(\"pred\", X := Var(), module=m): print(X.value)")
+
+
+def __getattr__(name: str):
+    """The removed ``query`` says what replaced it; ``from clausal.logic.solve
+    import query`` is the ordinary ImportError."""
+    if name == "query":
+        raise AttributeError(_QUERY_REMOVED)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

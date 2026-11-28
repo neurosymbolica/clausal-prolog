@@ -75,13 +75,13 @@ def test_ite_rows_match_scryer(native, ans, name, want):
 
 def test_no_else_and_else_chain(native, ans):
     mod = native.load("l3_ite_2", SRC)
-    from clausal.logic.solve import query
+    from clausal.logic.solve import solve
     from clausal.logic.variables import Var
-    assert list(query("a8", {}, mod)) == []
-    assert list(query("a9", {}, mod)) == [{}]
+    assert [{} for _ in solve("a8", mod)] == []
+    assert [{} for _ in solve("a9", mod)] == [{}]
     y = Var()
-    assert [r["Y"] for r in query(("a20", 2, y), {"Y": y}, mod)] == ["two"]
-    assert [r["Y"] for r in query(("a20", 3, y), {"Y": y}, mod)] == ["other"]
+    assert [y.value for _ in solve(("a20", 2, y), mod)] == ["two"]
+    assert [y.value for _ in solve(("a20", 3, y), mod)] == ["other"]
 
 
 def test_the_condition_runs_once(native, ans):
@@ -114,10 +114,10 @@ def test_a_grammar_body_if_then_else_runs(native):
     """ISO 7.14.2: ``( [a] -> [b] ; [c] )`` in a grammar body translates to
     an if-then-else over the list threading, and now runs."""
     mod = native.load("l3_ite_dcg", "s --> ( [a] -> [b] ; [c] ).\n")
-    from clausal.logic.solve import query
-    assert list(query(("phrase", "s", ["a", "b"]), {}, mod)) == [{}]
-    assert list(query(("phrase", "s", ["c"]), {}, mod)) == [{}]
-    assert list(query(("phrase", "s", ["a", "c"]), {}, mod)) == []
+    from clausal.logic.solve import solve
+    assert [{} for _ in solve(("phrase", "s", ["a", "b"]), mod)] == [{}]
+    assert [{} for _ in solve(("phrase", "s", ["c"]), mod)] == [{}]
+    assert [{} for _ in solve(("phrase", "s", ["a", "c"]), mod)] == []
 
 
 def test_continuation_tco_marks_tail_calls_in_then_and_else():

@@ -19,7 +19,7 @@ import pytest
 from clausal.logic.atoms import mint
 from clausal.logic.cells import chars
 from clausal.import_hook import _load_module
-from clausal.logic.solve import solve, call, once, query, query_wfs, _query_cache
+from clausal.logic.solve import solve, call, once, query_wfs, _query_cache
 from clausal.logic.variables import Var, Trail, deref, is_var, unify
 from clausal.terms import Undefined
 from tests._suffix import SEAM
@@ -411,7 +411,7 @@ class TestModeMatrixGuards:
         Q = Var()
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            assert list(query(("pa", 1, Q), {"Q": Q}, m)) == [{"Q": 2}]
+            assert [{"Q": Q.value} for _ in solve(("pa", 1, Q), m)] == [{"Q": 2}]
 
     def test_query_cache_distinguishes_aliased_vars(self, load, clear_query_cache):
         m = load("mode", PA_SRC)

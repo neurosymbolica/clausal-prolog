@@ -88,12 +88,11 @@ def test_two_calls_of_one_table_pair_fresh_variables(native, ans, suffix):
 
 
 def test_the_same_from_python(native):
-    from clausal.logic.solve import query
+    from clausal.logic.solve import solve
     from clausal.logic.variables import Var
     mod = native.load("l3_rows_pairs_py", V)
     x, y = Var(), Var()
-    rows = [(r["X"], r["Y"]) for r in query((",", ("v", x), ("v", y)),
-                                             {"X": x, "Y": y}, mod)]
+    rows = [(x.value, y.value) for _ in solve((",", ("v", x), ("v", y)), mod)]
     assert shape(rows) == [("_", "_"), ("_", 1), (1, "_"), (1, 1)]
     # An unbound answer is reported as the query's own variable, so X and
     # Y recur across the rows; within the first row they are two.

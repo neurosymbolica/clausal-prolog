@@ -63,7 +63,7 @@ class _KleeneBase:
         mapping the positional var name (``v0``, ``v1``, ...) to its bound
         value, in solution order.
         """
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         from clausal.pythonic_ast.nodes import Call, LoadName
 
         mod = cls._module()
@@ -79,7 +79,7 @@ class _KleeneBase:
             else:
                 call_args.append(a)
         goal = Call(func=LoadName(name=name), args=call_args, kwargs=[])
-        return list(query(goal, bindings, logic_mod))
+        return [{k: v.value for k, v in bindings.items()} for _ in solve(goal, logic_mod)]
 
     @classmethod
     def _results_of(cls, name, args):
@@ -228,7 +228,7 @@ class TestListFolds(_KleeneBase):
         # and3_list([True, unknown, X], False) has X = False among solutions.
         U = self._unknown()
         x = Var()
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         from clausal.pythonic_ast.nodes import Call, LoadName
 
         mod = self._module()
@@ -238,7 +238,7 @@ class TestListFolds(_KleeneBase):
             args=[[True, U, x], False],
             kwargs=[],
         )
-        results = list(query(goal, {"x": x}, logic_mod))
+        results = [{"x": x.value} for _ in solve(goal, logic_mod)]
         xs = [r["x"] for r in results]
         assert False in xs
 

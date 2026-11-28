@@ -1009,7 +1009,6 @@ def test_every_denied_builtin_exists_in_the_registries():
 ENTRY_POINTS = {
     "solve": "lambda g: list(clausal.solve(g, module=dom))",
     "once": "lambda g: clausal.once(g, module=dom)",
-    "query": "lambda g: list(clausal.query(g, {'X': X}, module=dom))",
     "query_wfs": "lambda g: clausal.query_wfs(g, {'X': X}, module=dom)",
     "Solutions": "lambda g: list(clausal.Solutions(g, module=dom)._iter)",
     "judged_answers": ("lambda g: list(__import__('clausal.logic.seam', "
@@ -1083,7 +1082,7 @@ def test_the_entry_point_list_is_complete():
     """Every public name of clausal.logic.solve that runs a goal is in
     ENTRY_POINTS (a new one must be added there, and gated)."""
     import clausal.logic.solve as s
-    runs_goals = {"call", "solve", "query", "query_wfs", "once",
+    runs_goals = {"call", "solve", "query_wfs", "once",
                   "solve_with_last", "call_with_last"}
     assert set(s.__all__) - {"resolve_module", "_deref_walk"} == runs_goals
     assert runs_goals <= set(ENTRY_POINTS)

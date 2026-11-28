@@ -66,12 +66,11 @@ def test_findall_over_two_calls_of_one_table_in_the_seam(native, ans):
 
 def test_findall_over_two_calls_from_python(native):
     """solve()/query() from Python: the same root-call path."""
-    from clausal.logic.solve import query
+    from clausal.logic.solve import solve
     from clausal.logic.variables import Var
     mod = native.load("l3_cf_pairs_py", PAIRS)
     x, y = Var(), Var()
-    rows = [(r["X"], r["Y"]) for r in query((",", ("t", x), ("t", y)),
-                                             {"X": x, "Y": y}, mod)]
+    rows = [(x.value, y.value) for _ in solve((",", ("t", x), ("t", y)), mod)]
     assert rows == [(a, b) for a in (1, 2, 3) for b in (1, 2, 3)]
 
 

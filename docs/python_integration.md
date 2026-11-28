@@ -242,20 +242,14 @@ The goal's shape and the module it runs against are then decided in exactly
 one place: a change to either is one edit, and a call site cannot quietly
 drift to a different module or a malformed goal.
 
-### `query` — collect binding dicts (deprecated)
+### `query` — removed in 2.0
 
-!!! warning "Deprecated"
-    `query()` is deprecated. Iterate `solve(...)` and read `Var.value` inside
-    the loop, as above.
-
-```python
-from clausal import Var, query
-import fibonacci
-
-F = Var()
-for bindings in query(("fib", 10, F), {"F": F}, fibonacci):
-    print(bindings)  # {'F': 55}
-```
+`query(goal, variables, module)` (deprecated through 1.x) is gone (operator
+ruling 2026-11-28): `from clausal import query` is an `ImportError`, and
+reading `clausal.query` raises an `AttributeError` that names the
+replacement — iterate `solve(...)` and read `Var.value` inside the loop, as
+above. A binding dict per solution, if you want one, is
+`[{"F": F.value} for _ in solve(("fib", 10, F), module=fibonacci)]`.
 
 ---
 
@@ -755,17 +749,11 @@ text on the way in was superseded by the dumb seam on 2026-09-26.)
 #### Removed in 2.0: the `atom` boundary class
 
 `clausal.logic.atoms.atom` — the `str` subclass that tagged a value as an
-atom under the 2026-09-21 design — is **deprecated** as of 2026-09-27 and is
-**removed in 2.0**. The engine no longer hands one out: every answer's atom is
-the plain `str`. Constructing one emits `ClausalAtomClassDeprecationWarning`
-(in `clausal.lint_warnings`), once per call
-site. It is a `UserWarning` (via `ClausalLintWarning`), not a
-`DeprecationWarning`, so it is **shown by default** in library code too;
-silence it with `warnings.filterwarnings("ignore",
-category=ClausalAtomClassDeprecationWarning)`. Until 2.0 the class keeps working exactly as before — equality, hashing,
-interning and pickling are unchanged — and an instance handed in through
-`++`, a seam's bare name or `solve`/`once`/`call` is still stripped to its
-`str` (the leak rule), without a warning.
+atom under the 2026-09-21 design — was deprecated 2026-09-27 and is **removed
+in 2.0** (operator ruling 2026-11-28). `from clausal.logic.atoms import atom`
+is an `ImportError`, and reading `clausal.logic.atoms.atom` raises an
+`AttributeError` whose message names the replacements below. The engine
+never hands one out: every answer's atom is the plain `str`.
 
 | Old | Now |
 |---|---|
@@ -774,18 +762,8 @@ interning and pickling are unchanged — and an instance handed in through
 | `v == atom('x')` | `v == 'x'`, or `v == --x` for a whole term (`V == --result(permitted, art_6)`) |
 | reading an answer's text | `clausal.to_python(v)` |
 
-`isinstance(v, atom)` does **not** warn, and it is now `False` for every value
-the engine produces — a collector that filtered on it goes silently empty
-rather than failing. Find those sites with the census tool, which reads source
-by AST and never imports or runs it:
-
-```
-PYTHONDONTWRITEBYTECODE=1 python3 tools/atom_class_census/census.py --self-test
-PYTHONDONTWRITEBYTECODE=1 python3 tools/atom_class_census/census.py --sites <your tree>
-```
-
 `from clausal import atom` is a different object — the builtin `atom/1` goal —
-and is not deprecated.
+and is unaffected.
 
 ### The Python atom API
 

@@ -91,7 +91,7 @@ How an undefined answer reaches you depends on how you ask:
   definite answer is exported as usual, and an undefined one raises
   `clausal.logic.seam.UndefinedAnswer` (see
   [Python integration](python_integration.md));
-- the lower-level `solve()` / `call()` / `query()` functions yield every non-false
+- the lower-level `solve()` / `call()` functions yield every non-false
   answer **without** a truth annotation, undefined ones included;
 - `query_wfs` returns every answer annotated with its truth value.
 
@@ -210,7 +210,7 @@ Undefined does NOT mean "error" — it is a legitimate third truth value. In gam
 
 ### What to Do with Undefined Answers
 
-- **Know which API you are using**: `solve()`/`call()`/`query()` yield undefined answers alongside true ones, unmarked; the goal-position seam raises `UndefinedAnswer` instead of exporting one.
+- **Know which API you are using**: `solve()`/`call()` yield undefined answers alongside true ones, unmarked; the goal-position seam raises `UndefinedAnswer` instead of exporting one.
 - **Inspect explicitly**: Use `query_wfs` when you need to distinguish true from undefined — e.g., for debugging, verification, or reporting.
 - **Restructure the program**: If you don't expect undefined answers, the cyclic dependency may indicate a modeling error.
 

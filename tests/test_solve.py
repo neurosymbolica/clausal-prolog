@@ -1,6 +1,6 @@
 """Tests for Step 7 — clausal.logic.solve query API.
 
-Covers: call, solve, query, once, Module.solve
+Covers: call, solve, once, Module.solve
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import pytest
 from clausal.logic.compiler import compile_predicate_trampoline
 from clausal.logic.database import Clause, Database, Module
 from clausal.logic.variables import Var, Trail, deref
-from clausal.logic.solve import call, solve, query, once, _deref_walk
+from clausal.logic.solve import call, solve, once, _deref_walk
 from clausal.terms import And, Or, Not, Unify as Is, ArithEq, Lt, in_, Call, LoadName
 
 
@@ -273,7 +273,7 @@ class TestSolve:
         assert results == ["b"]
 
 
-# ── query() tests ─────────────────────────────────────────────────────────────
+# ── binding dicts over solve() (the query() idiom) ─────────────────────────────────────────────────────────────
 
 
 class TestQuery:
@@ -282,7 +282,7 @@ class TestQuery:
         mod = _make_edge_module()
         x = Var()
         goal = Call(func=LoadName(name="edge"), args=["a", x], kwargs=[])
-        results = list(query(goal, {"X": x}, mod))
+        results = [{"X": x.value} for _ in solve(goal, mod)]
         assert results == [{"X": "b"}]
 
     def test_query_multiple_solutions(self):
@@ -290,7 +290,7 @@ class TestQuery:
         mod = _make_edge_module()
         x = Var()
         goal = Call(func=LoadName(name="edge"), args=["b", x], kwargs=[])
-        results = list(query(goal, {"X": x}, mod))
+        results = [{"X": x.value} for _ in solve(goal, mod)]
         assert {r["X"] for r in results} == {"c", "d"}
 
     def test_query_two_vars(self):
@@ -301,7 +301,7 @@ class TestQuery:
             left=Call(func=LoadName(name="edge"), args=["a", x], kwargs=[]),
             right=Call(func=LoadName(name="edge"), args=[x, y], kwargs=[]),
         )
-        results = list(query(goal, {"X": x, "Y": y}, mod))
+        results = [{"X": x.value, "Y": y.value} for _ in solve(goal, mod)]
         xy = {(r["X"], r["Y"]) for r in results}
         assert xy == {("b", "c"), ("b", "d")}
 
@@ -310,7 +310,7 @@ class TestQuery:
         mod = _make_edge_module()
         x = Var()
         goal = Call(func=LoadName(name="edge"), args=["z", x], kwargs=[])
-        results = list(query(goal, {"X": x}, mod))
+        results = [{"X": x.value} for _ in solve(goal, mod)]
         assert results == []
 
     def test_query_unbound_var_stays_var(self):
@@ -320,7 +320,7 @@ class TestQuery:
         x, y = Var(), Var()
         # Only bind x; y stays unbound
         goal = Is(left=x, right="hello")
-        results = list(query(goal, {"X": x, "Y": y}, mod))
+        results = [{"X": x.value, "Y": y.value} for _ in solve(goal, mod)]
         assert len(results) == 1
         assert results[0]["X"] == "hello"
         from clausal.logic.variables import is_var

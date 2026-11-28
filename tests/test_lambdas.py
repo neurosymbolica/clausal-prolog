@@ -529,11 +529,11 @@ class TestLambdaImport:
 
     def _query(self, mod, goal_fn, *args):
         """Helper: build goal, query, return results."""
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         r = Var()
         logic_mod = mod.__dict__["$module"]
         goal = Call(func=LoadName(name=goal_fn), args=list(args) + [r], kwargs=[])
-        return [row["r"] for row in query(goal, {"r": r}, logic_mod)]
+        return [r.value for _ in solve(goal, logic_mod)]
 
     def test_lambda_unify_in_clausal_file(self, tmp_path):
         """Arrow lambda with unification body in a .clausal file."""
@@ -639,11 +639,11 @@ class TestLambdaImport:
 
         from clausal.import_hook import _load_module
         mod = _load_module("zero_arg_test", str(clausal_file))
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         r = Var()
         logic_mod = mod.__dict__["$module"]
         goal = Call(func=LoadName(name="run_goal"), args=[r], kwargs=[])
-        results = [row["r"] for row in query(goal, {"r": r}, logic_mod)]
+        results = [r.value for _ in solve(goal, logic_mod)]
         assert results == [42]
 
     def test_lambda_calls_user_predicate(self, tmp_path):
@@ -679,11 +679,11 @@ class TestLambdaImport:
 
         from clausal.import_hook import _load_module
         mod = _load_module("lambda_multi", str(clausal_file))
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         c = Var()
         logic_mod = mod.__dict__["$module"]
         goal = Call(func=LoadName(name="get_color"), args=[c], kwargs=[])
-        results = [row["c"] for row in query(goal, {"c": c}, logic_mod)]
+        results = [c.value for _ in solve(goal, logic_mod)]
         assert sorted(results) == [mint("blue"), mint("green"), mint("red")]
 
     def test_python_lambda_rejected_in_clausal_file(self, tmp_path):
@@ -726,12 +726,12 @@ class TestLambdaImport:
 
         from clausal.import_hook import _load_module
         mod = _load_module("bad_goal", str(clausal_file))
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         r = Var()
         logic_mod = mod.__dict__["$module"]
         goal = Call(func=LoadName(name="run"), args=[r], kwargs=[])
         with pytest.raises(LogicException) as exc_info:
-            list(query(goal, {"r": r}, logic_mod))
+            [{"r": r.value} for _ in solve(goal, logic_mod)]
         # The wrapped term should be an ISO type_error(callable, _).
         term = exc_info.value.term
         assert type(term) is tuple and cell_functor(term) == "error"
@@ -848,11 +848,11 @@ class TestArrowLambdaCompiled:
 
         from clausal.import_hook import _load_module
         mod = _load_module("arrow_arith", str(clausal_file))
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         r = Var()
         logic_mod = mod.__dict__["$module"]
         goal = Call(func=LoadName(name="apply_inc"), args=[5, r], kwargs=[])
-        results = [row["r"] for row in query(goal, {"r": r}, logic_mod)]
+        results = [r.value for _ in solve(goal, logic_mod)]
         assert results == [6]
 
     def test_arrow_lambda_two_params_in_clausal(self, tmp_path):
@@ -867,11 +867,11 @@ class TestArrowLambdaCompiled:
 
         from clausal.import_hook import _load_module
         mod = _load_module("arrow_two", str(clausal_file))
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         r = Var()
         logic_mod = mod.__dict__["$module"]
         goal = Call(func=LoadName(name="apply_add"), args=[3, 4, r], kwargs=[])
-        results = [row["r"] for row in query(goal, {"r": r}, logic_mod)]
+        results = [r.value for _ in solve(goal, logic_mod)]
         assert results == [7]
 
     def test_arrow_lambda_zero_arg_in_clausal(self, tmp_path):
@@ -886,11 +886,11 @@ class TestArrowLambdaCompiled:
 
         from clausal.import_hook import _load_module
         mod = _load_module("arrow_zero", str(clausal_file))
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         r = Var()
         logic_mod = mod.__dict__["$module"]
         goal = Call(func=LoadName(name="run_goal"), args=[r], kwargs=[])
-        results = [row["r"] for row in query(goal, {"r": r}, logic_mod)]
+        results = [r.value for _ in solve(goal, logic_mod)]
         assert results == [99]
 
     def test_arrow_lambda_captures_head_var(self, tmp_path):
@@ -905,11 +905,11 @@ class TestArrowLambdaCompiled:
 
         from clausal.import_hook import _load_module
         mod = _load_module("arrow_capture", str(clausal_file))
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         r = Var()
         logic_mod = mod.__dict__["$module"]
         goal = Call(func=LoadName(name="add_z"), args=[3, r], kwargs=[])
-        results = [row["r"] for row in query(goal, {"r": r}, logic_mod)]
+        results = [r.value for _ in solve(goal, logic_mod)]
         assert results == [13]
 
     def test_arrow_lambda_conjunction_in_clausal(self, tmp_path):
@@ -924,11 +924,11 @@ class TestArrowLambdaCompiled:
 
         from clausal.import_hook import _load_module
         mod = _load_module("arrow_conj", str(clausal_file))
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         r = Var()
         logic_mod = mod.__dict__["$module"]
         goal = Call(func=LoadName(name="transform"), args=[5, r], kwargs=[])
-        results = [row["r"] for row in query(goal, {"r": r}, logic_mod)]
+        results = [r.value for _ in solve(goal, logic_mod)]
         assert results == [12]
 
     def test_arrow_lambda_calls_user_predicate(self, tmp_path):
@@ -945,9 +945,9 @@ class TestArrowLambdaCompiled:
 
         from clausal.import_hook import _load_module
         mod = _load_module("arrow_pred", str(clausal_file))
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         r = Var()
         logic_mod = mod.__dict__["$module"]
         goal = Call(func=LoadName(name="apply_double"), args=[7, r], kwargs=[])
-        results = [row["r"] for row in query(goal, {"r": r}, logic_mod)]
+        results = [r.value for _ in solve(goal, logic_mod)]
         assert results == [14]

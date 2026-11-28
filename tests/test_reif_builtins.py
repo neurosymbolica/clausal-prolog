@@ -328,40 +328,40 @@ class TestReifCompiledIntegration:
         """eq/3 called from a .clausal predicate."""
         # nv
         mod = self._load_fixture("reif_eq_test.seam")
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         from clausal.pythonic_ast.nodes import Call, LoadName
 
         logic_mod = mod.__dict__["$module"]
         t = Var()
         goal = Call(func=LoadName(name="check_eq"), args=[1, 1, t], kwargs=[])
-        results = list(query(goal, {"t": t}, logic_mod))
+        results = [{"t": t.value} for _ in solve(goal, logic_mod)]
         assert len(results) == 1
         assert results[0]["t"] is True
 
     def test_eq_ground_false_from_clausal(self):
         # nv
         mod = self._load_fixture("reif_eq_test.seam")
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         from clausal.pythonic_ast.nodes import Call, LoadName
 
         logic_mod = mod.__dict__["$module"]
         t = Var()
         goal = Call(func=LoadName(name="check_eq"), args=[1, 2, t], kwargs=[])
-        results = list(query(goal, {"t": t}, logic_mod))
+        results = [{"t": t.value} for _ in solve(goal, logic_mod)]
         assert len(results) == 1
         assert results[0]["t"] is False
 
     def test_eq_undetermined_from_clausal(self):
         # nv
         mod = self._load_fixture("reif_eq_test.seam")
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         from clausal.pythonic_ast.nodes import Call, LoadName
 
         logic_mod = mod.__dict__["$module"]
         x = Var()
         t = Var()
         goal = Call(func=LoadName(name="check_eq"), args=[x, 1, t], kwargs=[])
-        results = list(query(goal, {"x": x, "t": t}, logic_mod))
+        results = [{"x": x.value, "t": t.value} for _ in solve(goal, logic_mod)]
         assert len(results) == 2
         truths = {r["t"] for r in results}
         assert truths == {True, False}
@@ -386,13 +386,13 @@ class TestMemberdT:
         """memberd_t(1, [1,2,3], T) → T = True."""
         # nv
         mod = self._load_stdlib_reif()
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         from clausal.pythonic_ast.nodes import Call, LoadName
 
         logic_mod = mod.__dict__["$module"]
         t = Var()
         goal = Call(func=LoadName(name="memberd_t"), args=[1, [1, 2, 3], t], kwargs=[])
-        results = list(query(goal, {"t": t}, logic_mod))
+        results = [{"t": t.value} for _ in solve(goal, logic_mod)]
         truths = [r["t"] for r in results]
         assert True in truths
 
@@ -400,13 +400,13 @@ class TestMemberdT:
         """memberd_t(99, [1,2,3], T) → T = False."""
         # nv
         mod = self._load_stdlib_reif()
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         from clausal.pythonic_ast.nodes import Call, LoadName
 
         logic_mod = mod.__dict__["$module"]
         t = Var()
         goal = Call(func=LoadName(name="memberd_t"), args=[99, [1, 2, 3], t], kwargs=[])
-        results = list(query(goal, {"t": t}, logic_mod))
+        results = [{"t": t.value} for _ in solve(goal, logic_mod)]
         truths = [r["t"] for r in results]
         assert False in truths
 
@@ -414,13 +414,13 @@ class TestMemberdT:
         """memberd_t(1, [], T) → T = False."""
         # nv
         mod = self._load_stdlib_reif()
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         from clausal.pythonic_ast.nodes import Call, LoadName
 
         logic_mod = mod.__dict__["$module"]
         t = Var()
         goal = Call(func=LoadName(name="memberd_t"), args=[1, [], t], kwargs=[])
-        results = list(query(goal, {"t": t}, logic_mod))
+        results = [{"t": t.value} for _ in solve(goal, logic_mod)]
         truths = [r["t"] for r in results]
         assert truths == [False]
 
@@ -428,14 +428,14 @@ class TestMemberdT:
         """memberd_t(X, [1,2], T) with X unbound → explores possibilities."""
         # nv
         mod = self._load_stdlib_reif()
-        from clausal.logic.solve import query
+        from clausal.logic.solve import solve
         from clausal.pythonic_ast.nodes import Call, LoadName
 
         logic_mod = mod.__dict__["$module"]
         x = Var()
         t = Var()
         goal = Call(func=LoadName(name="memberd_t"), args=[x, [1, 2], t], kwargs=[])
-        results = list(query(goal, {"x": x, "t": t}, logic_mod))
+        results = [{"x": x.value, "t": t.value} for _ in solve(goal, logic_mod)]
         # Should have solutions with T=True for X=1 and X=2
         true_results = [r for r in results if r["t"] is True]
         assert len(true_results) >= 2

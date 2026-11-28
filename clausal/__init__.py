@@ -13,7 +13,7 @@ for _sp in _site.getsitepackages():
         __path__.append(_candidate)
 
 from clausal.logic.solve import (
-    call, solve, solve_with_last, call_with_last, query, once, query_wfs, _deref_walk, declared_atoms,
+    call, solve, solve_with_last, call_with_last, once, query_wfs, _deref_walk, declared_atoms,
     answer_deref as deref,
     imported_atoms, module_signatures, has_predicate, defines_predicate, module_binds,
 )
@@ -54,8 +54,8 @@ def _export_builtin_classes():
     # PredicateMeta class would otherwise shadow clausal.call (the query
     # function), so `call(..., module=…)` raised a TypeError. The builtin
     # classes remain registered for dispatch; only the module attribute is
-    # protected. (solve/query/once do not collide today, but are guarded too.)
-    _RESERVED = {"call", "solve", "query", "once"}
+    # protected. (solve/once do not collide today, but are guarded too.)
+    _RESERVED = {"call", "solve", "once"}
     names = []
     for name, cls in _BUILTIN_CLASSES.items():
         if name in _RESERVED:
@@ -73,7 +73,6 @@ __all__ = [
     "solve",
     "solve_with_last",
     "call_with_last",
-    "query",
     "once",
     # Module introspection
     "declared_atoms",
@@ -126,3 +125,12 @@ if (_os.environ.get("CLAUSAL_SANDBOX", "").strip()
     from clausal import sandbox as _sandbox
     _sandbox._enable_from_env()
     del _sandbox
+
+
+def __getattr__(name: str):
+    """``clausal.query`` was removed in 2.0 (operator ruling 2026-11-28): the
+    read names the replacement, as ``clausal.logic.solve`` does."""
+    if name == "query":
+        from clausal.logic import solve as _solve_module  # noqa: PLC0415
+        return _solve_module.query          # raises, with the message
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

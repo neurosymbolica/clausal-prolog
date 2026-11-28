@@ -23,7 +23,7 @@ import pytest
 
 import clausal
 from clausal.logic.exceptions import LogicException
-from clausal.logic.solve import call, once, query, solve
+from clausal.logic.solve import call, once, solve
 from clausal.logic.variables import Trail, Var, deref, unify
 from clausal.testing import load_clausal_module
 
@@ -111,7 +111,7 @@ def test_a_cycle_inside_a_conjunction_and_a_findall(m):
 def test_once_and_query_and_call_take_a_cycle(m):
     x = _cyclic()
     assert once(("=", x, x), module=m) is not None
-    assert list(query(("p", x), {}, module=m)) == [{}]
+    assert [{} for _ in solve(("p", x), module=m)] == [{}]
     assert sum(1 for _ in call("acyclic_term", x, module=m)) == 0
 
 

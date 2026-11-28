@@ -1,4 +1,4 @@
-"""Tests for the full search stack via solve/call/query — Step 9.
+"""Tests for the full search stack via solve/call/once — Step 9.
 
 These tests validate the complete search stack from the public query API down
 through compiled predicates, the trail, and backtracking.  Classic logic
@@ -14,7 +14,7 @@ programs serve as the test subjects:
   - N-queens   — arithmetic constraints + NAF, conjunction (compiled inline)
 
 Each test drives predicates through Module.solve / clausal.logic.solve.call /
-clausal.logic.solve.query.
+clausal.logic.solve.solve.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ import pytest
 
 from clausal.logic.compiler import compile_predicate
 from clausal.logic.database import Clause, Database, Module
-from clausal.logic.solve import call, solve, query, once
+from clausal.logic.solve import call, solve, once
 from clausal.logic.variables import Var, Trail, deref, unify
 from clausal.terms import (
     And, Or, Not,
@@ -675,7 +675,7 @@ class TestQueryAPI:
         mod = fresh_module()
         z = Var()
         goal = Call(func=LoadName(name="append"), args=[[1, 2], [3], z], kwargs=[])
-        results = list(query(goal, {"Z": z}, mod))
+        results = [{"Z": z.value} for _ in solve(goal, mod)]
         assert results == [{"Z": [1, 2, 3]}]
 
     def test_query_member_multiple(self):
@@ -683,7 +683,7 @@ class TestQueryAPI:
         mod = fresh_module()
         x = Var()
         goal = Call(func=LoadName(name="in_"), args=[x, [1, 2, 3]], kwargs=[])
-        results = list(query(goal, {"X": x}, mod))
+        results = [{"X": x.value} for _ in solve(goal, mod)]
         assert [r["X"] for r in results] == [1, 2, 3]
 
     def test_once_member(self):
