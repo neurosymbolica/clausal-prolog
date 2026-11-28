@@ -12,7 +12,7 @@ from clausal.logic.variables import Var, Trail, deref, unify, is_var, put_attr, 
 from clausal.logic.constraints import dif, _collect_free_vars, DIF_KEY
 from clausal.logic.compiler import compile_predicate_trampoline as compile_predicate
 from clausal.logic.database import Clause, Database, Module
-from clausal.logic.solve import solve, once, query
+from clausal.logic.solve import solve, once
 from clausal.logic.trampoline import StepGenerator, DONE
 from clausal.terms import (
     And,

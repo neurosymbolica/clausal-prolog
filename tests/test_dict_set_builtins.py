@@ -21,7 +21,7 @@ import os
 import pytest
 
 from clausal.logic.database import Module
-from clausal.logic.solve import solve, query
+from clausal.logic.solve import solve
 from clausal.logic.variables import Var, Trail, deref, unify
 from clausal.logic.cells import chars
 from clausal.terms import Call, LoadName, DictTerm, SetTerm

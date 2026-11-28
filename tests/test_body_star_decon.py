@@ -27,7 +27,7 @@ import pytest
 
 from clausal.logic.compiler import compile_predicate
 from clausal.logic.database import Clause, Database, Module
-from clausal.logic.solve import call, solve, query, once
+from clausal.logic.solve import call, solve, once
 from clausal.logic.variables import Var, Trail, deref, unify
 from clausal.terms import (
     And, Or, Not,

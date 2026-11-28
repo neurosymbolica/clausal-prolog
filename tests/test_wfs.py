@@ -22,7 +22,7 @@ from clausal.logic.tabling import (
 from clausal.logic.variables import Var, Trail, unify, deref, is_var
 from clausal.logic.database import Database, Clause, Module, head_key
 from clausal.logic.trampoline import StepGenerator, DONE, solutions
-from clausal.logic.solve import call, query, query_wfs
+from clausal.logic.solve import call, query_wfs
 from clausal.terms import Undefined
 from tests._suffix import SEAM, seam_path
 

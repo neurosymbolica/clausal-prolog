@@ -949,14 +949,17 @@ def test_an_export_list_cannot_vouch_for_a_module_attribute(proj, dunder):
 # ── the compiler record decides (job 337) ───────────────────────────────────
 
 
-def test_a_titlecase_export_head_is_a_qualified_base(proj):
-    """job 337: an imported TitleCase name is no logic variable to the
-    compiler, so ``SI_Area.x`` is a real attribute chain on the imported
-    value.  The reviewer's exploit dies at COMPILE time (an underscore-led
-    attribute is no qualified name), and any other attribute of an imported
-    value is a route in the compiler's record."""
-    exploit = ("-module(@helper, [v/1])\n-import_from(py.units, [SI_Area])\n"
-               "v(X) <- (X is SI_Area.__class__.__init__.__globals__)\n")
+def test_an_imported_export_head_is_a_qualified_base(proj):
+    """job 337: an imported name is no logic variable to the compiler, so
+    ``si_area.x`` is a real attribute chain on the imported value.  The
+    reviewer's exploit dies at COMPILE time (an underscore-led attribute is
+    no qualified name), and any other attribute of an imported value is a
+    route in the compiler's record.  (Written against the then-aliased
+    TitleCase ``SI_Area`` until 2.0 removed the retired unit spellings; a
+    TitleCase import from py.units is now refused at load before any of
+    this is reached.)"""
+    exploit = ("-module(@helper, [v/1])\n-import_from(py.units, [si_area])\n"
+               "v(X) <- (X is si_area.__class__.__init__.__globals__)\n")
     path = proj.seam("helper", exploit)
     assert ("uncompilable", 0) in file_python_routes(str(path))
     with pytest.raises(SyntaxError, match="underscore-led attribute"):
@@ -965,12 +968,10 @@ def test_a_titlecase_export_head_is_a_qualified_base(proj):
                  "t(X) :- v(X).\n")
     assert REFUSAL.format(m=proj.n("helper")) in _refused(proj, "main")
     path = proj.seam("helper", "-module(@helper, [v/1])\n"
-                               "-import_from(py.units, [SI_Area])\n"
-                               "v(X) <- (X is SI_Area.dimension)\n")
+                               "-import_from(py.units, [si_area])\n"
+                               "v(X) <- (X is si_area.dimension)\n")
     assert ("non_export", 3) in file_python_routes(str(path))
-    # Since the units rename, SI_Area is the deprecated spelling of si_area
-    # (imported as si_area under the local name SI_Area).
-    assert ("attr", "SI_Area", "py.units.si_area", ("dimension",), 3) in (
+    assert ("attr", "si_area", "py.units.si_area", ("dimension",), 3) in (
         __import__("clausal.python_bridges").python_bridges
         .compiler_record(str(path)))
 
@@ -1200,12 +1201,12 @@ EXPLOITS = {
     "r4_alias_io": "-module(@helper, [v/1])\n"
                    "-import_from(py.csv, [alias(io, yy)])\n"
                    "v(X) <- (X is yy.open('/etc/hostname'))\n",
-    "r5_titlecase_head": "-module(@helper, [v/1])\n"
-                         "-import_from(py.units, [SI_Area])\n"
-                         "v(X) <- (X is SI_Area.dimension)\n",
-    "r5_titlecase_dunder": "-module(@helper, [v/1])\n"
-                           "-import_from(py.units, [SI_Area])\n"
-                           "v(X) <- (X is SI_Area.__class__.__init__)\n",
+    "r5_export_attr": "-module(@helper, [v/1])\n"
+                      "-import_from(py.units, [si_area])\n"
+                      "v(X) <- (X is si_area.dimension)\n",
+    "r5_export_dunder": "-module(@helper, [v/1])\n"
+                        "-import_from(py.units, [si_area])\n"
+                        "v(X) <- (X is si_area.__class__.__init__)\n",
     "r5_alias_globals": "-module(@helper, [v/1])\n"
                         "-import_from(date_time, [alias(days_between, db)])\n"
                         "v(X) <- (X is db.__globals__)\n",
