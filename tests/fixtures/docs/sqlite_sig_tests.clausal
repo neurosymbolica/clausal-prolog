@@ -15,8 +15,8 @@ test("connect") :-
 test("disconnect") :-
     connect(":memory:", "doc_test_disc"),
     disconnect("doc_test_disc"),
-    \+ current_connection("doc_test_disc"),
-    \+ disconnect("doc_test_disc").  % nv
+    findall(x, current_connection("doc_test_disc"), []),
+    findall(x, disconnect("doc_test_disc"), []).  % nv
 
 % ── Exec and Query ───────────────────────────────────────────────────────────
 

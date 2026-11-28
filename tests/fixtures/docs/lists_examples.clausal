@@ -1,13 +1,15 @@
 % Doc snippet fixtures for docs/lists.md
 
 % --8<-- [start:partition_example]
+:- use_module(library(reif)).
+
+% PRED_T is reified: call(PRED_T, X, T) gives T = true or T = false.
 partition([], _, [], []).
-partition([X|XS], PRED, [X|YES], NO) :-
-    call(PRED, X),
-    partition(XS, PRED, YES, NO).
-partition([X|XS], PRED, YES, [X|NO]) :-
-    \+ call(PRED, X),
-    partition(XS, PRED, YES, NO).
+partition([X|XS], PRED_T, YES0, NO0) :-
+    if_(call(PRED_T, X),
+        (YES0 = [X|YES], NO0 = NO),
+        (YES0 = YES, NO0 = [X|NO])),
+    partition(XS, PRED_T, YES, NO).
 % --8<-- [end:partition_example]
 
 % Validates the list syntax patterns from docs/lists.md
@@ -25,10 +27,13 @@ test("first two + rest") :-
     B == 20,
     REST == [30, 40].
 
-% Validates the partition example
-is_positive(X) :- X > 0.
+% Validates the partition example.  Clausal Prolog refuses \+/once/forall
+% from 2.0 (operator ruling 2026-11-28), so the "no" side is the reified
+% predicate's false answer, not \+ call(PRED, X).
+is_positive_t(X, true) :- X > 0.
+is_positive_t(X, false) :- X =< 0.
 
 test("partition positives") :-
-    partition([-1, 2, -3, 4], is_positive, YES, NO),
+    partition([-1, 2, -3, 4], is_positive_t, YES, NO),
     YES == [2, 4],
     NO == [-1, -3].

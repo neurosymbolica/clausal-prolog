@@ -1,0 +1,18 @@
+# Doc snippet fixtures for docs/wfs.md, "Asymmetric Moves" (tabled negation
+# through the seam's `not`; Clausal Prolog refuses \+ from 2.0).
+
+# --8<-- [start:program]
+-table(wins/1)
+
+move('a', 'b'),
+move('b', 'a'),
+move('a', 'c'),
+
+wins(X) <- (move(X, Y), not wins(Y))
+
+test("a wins") <- wins('a')
+
+test("b does not win", fail) <- wins('b')
+
+test("c does not win", fail) <- wins('c')
+# --8<-- [end:program]

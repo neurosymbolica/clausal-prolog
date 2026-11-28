@@ -79,8 +79,11 @@ first_byte(B) --> [B].
 test("a digest is 16 codes") :-
     hash_bytes(md5, "abc", DIGEST),
     is_codes(DIGEST),
-    \+ is_chars(DIGEST),
     length(DIGEST, 16).
+
+test("a digest is not chars", fail) :-
+    hash_bytes(md5, "abc", DIGEST),
+    is_chars(DIGEST).
 
 test("its head is an int code") :-
     hash_bytes(md5, "abc", DIGEST),

@@ -385,50 +385,67 @@ exists only in the seam: Clausal Prolog itself does not run Python. See
 
 ## Negation
 
-`\+ Goal` is **negation as failure**: it succeeds if `Goal` has no solutions.
+ISO Prolog's `\+ Goal` is **negation as failure**: it succeeds if `Goal` has
+no solutions. It is not monotone, so it can answer differently when you
+reorder goals or add constraints: `\+ member(5, List)` fails while `List` is
+unbound, because `member(5, List)` succeeds by building a list that contains
+5.
 
-`\+/1` is supported but **discouraged**: it is a transition construct, like
-`once/1` and `forall/2`, and is being phased out. It is not monotone, so it
-can answer differently when you reorder goals or add constraints. This
-section shows what it does; the pure alternatives are `dif/2` and `if_/3`
-with a reifiable condition (below).
+From release 2.0, Clausal Prolog refuses `\+/1`, together with `once/1` and
+`forall/2` (operator ruling 2026-11-28). A file that uses one does not load,
+and a goal built at run time that calls one raises
+`error(existence_error(procedure, (\+)/1), _)`. They still run in a `.pl`
+module, which is full ISO, and the seam spells negation `not Goal`. In
+Clausal Prolog you say "no" with monotone tools instead.
 
-```prolog
-safe_to_delete(File) :- \+ important(File).
+### "Is not": `dif/2`
+
+`dif(X, Y)` says `X` and `Y` are different, and keeps saying it as they become
+bound. "5 is not an element" is `dif/2` on every element:
+
+```clausal
+no_fives(List) :- maplist(dif(5), List).
+
+test("no fives in [1, 2, 3]") :-
+    no_fives([1, 2, 3]).
+
+test("a five is refused", fail) :-
+    no_fives([1, 5, 3]).
+
+% Unlike \+ member(5, List), this holds for elements not yet bound.
+test("a later five is refused", fail) :-
+    List = [_, X],
+    no_fives(List),
+    X = 5.
 ```
 
-### When to use it
+### The closed world, as data
 
-Negation as failure is appropriate when you want to express "there is no evidence
-that...". It works correctly when all the relevant facts are already known — the
-classic **closed-world assumption**.
+"There is no evidence that..." (the **closed-world assumption**) is monotone
+when the evidence is a value you can look at. Here the married people are a
+list, so "not married" is `dif/2` against each of them:
 
-```prolog
+```clausal
+male(bob).
+male(tom).
+married_people([tom, ann]).
+
 bachelor(Person) :-
     male(Person),
-    \+ married(Person).
+    married_people(Married),
+    maplist(dif(Person), Married).
+
+test("bob is a bachelor") :-
+    bachelor(bob).
+
+test("tom is not", fail) :-
+    bachelor(tom).
+
+test("the bachelors") :-
+    findall(P, bachelor(P), [bob]).
 ```
 
-If `married(bob)` is not in the database, `\+ married(bob)` succeeds.
-
-### When not to use it
-
-Avoid `\+ Goal` when the variables inside `Goal` are unbound. This query:
-
-```text
-?- \+ member(5, List).
-```
-
-fails, because `member(5, List)` succeeds by instantiating `List` to a list
-that contains 5. Instead, make sure any variables in the negated goal are
-already bound before the check:
-
-```prolog
-no_fives(List) :- \+ member(5, List).
-```
-
-is fine when `List` is passed in fully instantiated; it is not a generator of
-lists that avoid 5.
+A test that a goal has no solution is `test(Name, fail) :- Goal.`, as above.
 
 For a "not equal" that stays correct on partially-instantiated terms, use
 `dif/2` (see the [constraints guide](constraints.md)); for a condition that

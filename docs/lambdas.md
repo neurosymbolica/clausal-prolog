@@ -303,7 +303,7 @@ Here `_` as the second arg to `call` is a fresh throwaway variable.
 
 ## Lambdas with meta-predicates
 
-Lambdas combine naturally with [findall, bagof, setof, and forall](meta_predicates.md). The goal argument to these meta-predicates can be any goal expression, including lambda calls:
+Lambdas combine naturally with [findall, bagof and setof](meta_predicates.md). The goal argument to these meta-predicates can be any goal expression, including lambda calls:
 
 ```clausal
 :- use_module(library(clpz)).
@@ -312,17 +312,20 @@ Lambdas combine naturally with [findall, bagof, setof, and forall](meta_predicat
 squares(Ns, Sqs) :-
     findall(Sq, (in_(X, Ns), Sq #= X * X), Sqs).
 
-% include with forall
+% every element positive: findall finds no counterexample
+% (Clausal Prolog has no forall/2 from 2.0)
 all_positive(Ns) :-
-    forall(in_(X, Ns), X > 0).
+    findall(X, (in_(X, Ns), X =< 0), []).
 
 test("squares") :-
     squares([1, 2, 3], S),
     S == [1, 4, 9].
 
-test("forall") :-
-    all_positive([1, 2]),
-    \+ all_positive([0, 1]).
+test("no counterexample") :-
+    all_positive([1, 2]).
+
+test("a counterexample", fail) :-
+    all_positive([0, 1]).
 ```
 
 The goal argument of `findall` and friends is an ordinary goal, so any goal
@@ -386,8 +389,10 @@ test("maplist/3") :-
     Ys == [2, 4, 6].
 
 test("maplist/2") :-
-    all_pos([1, 2]),
-    \+ all_pos([1, -2]).
+    all_pos([1, 2]).
+
+test("maplist/2 fails on a negative", fail) :-
+    all_pos([1, -2]).
 
 test("include/3") :-
     positives([1, -2, 3], Ps),
@@ -469,4 +474,4 @@ test("include keeps one answer per element") :-
 
 ---
 
-*See also: [Higher-Order](higher_order.md) — `maplist`, `include`, `foldl` and friends · [Meta-Predicates](meta_predicates.md) — `findall`, `bagof`, `setof`, `forall`, `call/N` · [Python Interop](python_integration.md) — the seam's `++()` escape for calling Python from clause bodies.*
+*See also: [Higher-Order](higher_order.md) — `maplist`, `include`, `foldl` and friends · [Meta-Predicates](meta_predicates.md) — `findall`, `bagof`, `setof`, `call/N` · [Python Interop](python_integration.md) — the seam's `++()` escape for calling Python from clause bodies.*

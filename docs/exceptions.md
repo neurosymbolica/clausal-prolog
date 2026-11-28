@@ -363,7 +363,7 @@ is_ymd_triple([Y, M, D]) :-
     integer(D).
 
 window_days_used(REF_YMD, _DAYS_UNUSED) :-
-    \+ is_ymd_triple(REF_YMD),
+    findall(t, is_ymd_triple(REF_YMD), []),     % no triple there: the guard fires
     throw(wf_bad_shape("window_days_used: REF_YMD must be [Y,M,D]", REF_YMD)).
 window_days_used([_Y_UNUSED, _M_UNUSED, _D_UNUSED], 7).
 
@@ -388,7 +388,7 @@ is_ymd_triple([Y, M, D]) :-
     integer(D).
 
 window_days_used(REF_YMD, _DAYS_UNUSED) :-
-    \+ is_ymd_triple(REF_YMD),
+    findall(t, is_ymd_triple(REF_YMD), []),     % no triple there: the guard fires
     throw(error(type_error(ymd_triple, REF_YMD), window_days_used/2)).
 window_days_used([_Y_UNUSED, _M_UNUSED, _D_UNUSED], 7).
 
@@ -527,4 +527,4 @@ An uncaught `throw/1` surfaces as `LogicException` in Python code; `str(e)` is
 ---
 
 *See also: [Builtins](builtins.md) — for a list of built-in predicates that can throw exceptions,
-[Control](control.md) — once and time_goal for execution flow.*
+[Control](control.md) — time_goal and the other control predicates.*

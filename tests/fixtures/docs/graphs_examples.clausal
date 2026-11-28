@@ -86,23 +86,29 @@ test("string vertices stay strings") :-
     V == ["a", "b"],
     V \== [a, b].
 
+% Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+% 2026-11-28): a goal that must fail is a test(Name, fail) of its own.
 test("has_edge is directed") :-
-    has_edge([[a, b]], a, b),
-    \+ has_edge([[a, b]], b, a).
+    has_edge([[a, b]], a, b).
+
+test("has_edge has no reverse edge", fail) :-
+    has_edge([[a, b]], b, a).
 
 test("a self-loop counts once") :-
     degree([[a, a]], a, D),
     D == 1.
 
-test("path_cost needs two vertices") :-
-    \+ path_cost([[a, b, 3]], [a], _).
+test("path_cost needs two vertices", fail) :-
+    path_cost([[a, b, 3]], [a], _).
 
 test("an absent source") :-
     breadth_first_nodes([[a, b]], z, N),
     N == [z],
     find_path([[a, b]], z, z, P),
-    P == [z],
-    \+ find_path([[a, b]], z, a, _).
+    P == [z].
+
+test("no path from an absent source", fail) :-
+    find_path([[a, b]], z, a, _).
 
 test("is_isolated") :-
     is_isolated([[a, b]], zzz),
@@ -113,9 +119,11 @@ test("a negative weight is a domain error") :-
     catch(shortest_path([[a, b, -1]], a, b, _), error(E, _), true),
     E == domain_error(not_less_than_zero, -1).
 
-test("no spanning tree of a disconnected graph") :-
-    \+ spanning_tree([[a, b], [c, d]], _),
-    \+ min_spanning_tree([[a, b, 1], [c, d, 1]], _, _).
+test("no spanning tree of a disconnected graph", fail) :-
+    spanning_tree([[a, b], [c, d]], _).
+
+test("no minimum spanning tree of a disconnected graph", fail) :-
+    min_spanning_tree([[a, b, 1], [c, d, 1]], _, _).
 
 test("merge_graphs keeps duplicates") :-
     merge_graphs([[a, b]], [[a, b]], M),
@@ -125,6 +133,10 @@ test("is_connected of no edges") :-
     is_connected([]).
 
 test("has_cycle is directed") :-
-    has_cycle([[a, b], [b, a]]),
-    \+ has_cycle([[a, b], [b, c]]),
-    \+ topological_sort([[a, b], [b, a]], _).
+    has_cycle([[a, b], [b, a]]).
+
+test("a chain has no cycle", fail) :-
+    has_cycle([[a, b], [b, c]]).
+
+test("no topological sort of a cycle", fail) :-
+    topological_sort([[a, b], [b, a]], _).

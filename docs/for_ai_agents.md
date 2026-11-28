@@ -11,9 +11,10 @@ generating imperative Python — and how to do it well.
 **Write [Clausal Prolog](clausal_prolog.md): `.clausal` files, ISO Prolog
 syntax without cut.** It is the default surface, and the examples on this
 page are `.clausal`. Its syntax is the ISO Prolog you have seen most of
-(`:-`, `[H|T]`, `X = Y`, `X is E`, `\+ G`). The differences are a few
-deliberate rules, checked when the file loads: no cut, and a module ends
-with `end_module/1` ([the list](#rules-that-are-easy-to-get-wrong)).
+(`:-`, `[H|T]`, `X = Y`, `X is E`). The differences are a few
+deliberate rules, checked when the file loads: no cut, no negation as
+failure (`\+`) and no `once/1`, and a module ends with `end_module/1`
+([the list](#rules-that-are-easy-to-get-wrong)).
 
 The [seam](syntax.md) (`.seam` files, Python syntax) is the boundary with
 Python. Write a `.seam` module only for what `.clausal` cannot do:
@@ -169,8 +170,8 @@ list_sorted([X, Y|REST], SORTED) :-
 test("sorted") :-
     list_sorted([1, 2, 2, 5], [1, 2, 2, 5]).
 
-test("unsorted fails") :-
-    \+ list_sorted([2, 1], _).
+test("unsorted fails", fail) :-
+    list_sorted([2, 1], _).
 ```
 
 ### Name predicates after what they relate
@@ -360,8 +361,16 @@ In Clausal Prolog (`.clausal`):
 - There is no cut. `!`, `->` (if-then and if-then-else) and `*->` are
   refused when the file loads. Use separate clauses with exclusive guards,
   `dif/2`, constraints, and `if_/3` from `library(reif)`
-  ([reified if-then-else](reified_ite.md)). `\+`, `once/1` and `forall/2`
-  work but are discouraged.
+  ([reified if-then-else](reified_ite.md)).
+- From 2.0 there is no negation as failure or committed choice either:
+  `\+`/1, `once/1` and `forall/2` are refused when the file loads, and a
+  goal built and called at run time (`call/N`, a `findall/3` goal, `-g`)
+  raises `error(existence_error(procedure, (\+)/1), _)` (and likewise
+  `once/1`, `forall/2`) (operator ruling 2026-11-28). Write `dif(X, Y)` for
+  `\+ X = Y`, `if_/3` with a reified condition, a deterministic helper
+  predicate for `once/1`, and `findall/3` plus `maplist/2` for `forall/2`.
+  A negative test is `test("name", fail) :- Goal.` All three remain in
+  `.pl` (full ISO) modules, and the seam keeps `not goal`.
 - `"text"` is a **string** (a character list), not an atom; write `text` or
   `'text'` for an atom. Atoms need no declaration.
 - `=` unifies, `==` is identity (not arithmetic), and `is` evaluates.

@@ -81,9 +81,9 @@ may define its own. A seam module is not ISO text and is not checked.
 
 | Category | Predicates |
 |---|---|
-| [Control Flow](#control-flow) | once/1, `\+` (seam `not`), if_/3, throw/1, catch_recover/3, catch/3, halt/0,1, repeat/0, setup_call_cleanup/3, call_cleanup/2 |
+| [Control Flow](#control-flow) | once/1 and `\+` (seam `not`; both refused in Clausal Prolog from 2.0), if_/3, throw/1, catch_recover/3, catch/3, halt/0,1, repeat/0, setup_call_cleanup/3, call_cleanup/2 |
 | [Coroutining](#coroutining) | freeze/2, when/2, frozen/2, call_residue_vars/2 |
-| [Meta-Predicates](#meta-predicates) | findall/3,4, bagof/3, setof/3, forall/2, call_nth/2, count_all/2 |
+| [Meta-Predicates](#meta-predicates) | findall/3,4, bagof/3, setof/3, forall/2 (refused in Clausal Prolog from 2.0), call_nth/2, count_all/2 |
 | [Higher-Order Call](#higher-order-call) | call/1..8, call_goal/1..8 |
 | [DCG (Definite Clause Grammars)](#dcg-definite-clause-grammars) | phrase/2, phrase/3 |
 | [Term Inspection](#term-inspection) | functor/3, arg/3, unpack/2, copy_term/2, copy_term/3, term_variables/2, numbervars/3, gensym/2, module_constant/3 |
@@ -119,7 +119,7 @@ These are **compiler special forms** — transformed at compile time, not dispat
 ```text
 --8<-- "tests/fixtures/docs/builtins_sigs.txt:once_1"
 ```
-Commit to the first solution of `Goal`; succeeds at most once even if `Goal` has multiple solutions. A transition construct, **supported but discouraged** (it gives up monotonicity and is being phased out): prefer a deterministic predicate, or [`if_/3`](reified_ite.md) with a reifiable condition.
+Commit to the first solution of `Goal`; succeeds at most once even if `Goal` has multiple solutions. It gives up monotonicity. **Refused in Clausal Prolog from 2.0** (operator ruling 2026-11-28), like `!`, `->` and `*->`: a `.clausal` body that uses it does not load, and a goal built and called at run time (`call/N`, the goal of `findall/3`, `-g`) throws `error(existence_error(procedure, once/1), _)`. It remains in a `.pl` (full ISO) module, the seam and the Python API. In Clausal Prolog, write a deterministic predicate, or [`if_/3`](reified_ite.md) with a reifiable condition (see [Control](control.md#once1)).
 
 ??? info "Implementation & tests"
     **Seam tests:** `tests/fixtures/once_member.seam`
@@ -131,7 +131,7 @@ Commit to the first solution of `Goal`; succeeds at most once even if `Goal` has
 ```text
 --8<-- "tests/fixtures/docs/builtins_sigs.txt:not_1"
 ```
-Negation as failure (NAF). Succeeds if `Goal` has no solutions. Supported but discouraged, like `once/1` and `forall/2`: a transition construct, not monotone, being phased out; prefer `dif/2` or `if_/3`. Clausal Prolog writes it ISO's way, `\+ Goal`; there is no `not/1` (calling it is `existence_error(procedure, not/1)`). The seam writes it as the Python keyword, `not goal`, in a clause body.
+Negation as failure (NAF). Succeeds if `Goal` has no solutions; not monotone. ISO writes it `\+ Goal`, and the seam writes it as the Python keyword, `not goal`, in a clause body. Clausal Prolog has neither: there is no `not/1` (calling it is `existence_error(procedure, not/1)`), and from 2.0 `\+`/1 is **refused** (operator ruling 2026-11-28), like `!`, `->` and `*->`: a `.clausal` body that uses it does not load, and a goal built and called at run time (`call/N`, the goal of `findall/3`, `-g`) throws `error(existence_error(procedure, (\+)/1), _)`. It remains in a `.pl` (full ISO) module, the seam (`not`) and the Python API. In Clausal Prolog, write `dif/2` for `\+ X = Y`, `if_/3` with a reified condition, or a deterministic predicate; a test that a goal fails is `test(Name, fail) :- Goal.`
 For tabled predicates, uses well-founded semantics (delayed negation); see [WFS](wfs.md).
 
 ??? info "Implementation & tests"
@@ -351,7 +351,7 @@ existential ones) but removes duplicates and sorts each set.
 ```text
 --8<-- "tests/fixtures/docs/builtins_sigs.txt:forall_2"
 ```
-Universal quantification: succeeds if `Action` succeeds for every solution of `Cond`. Desugars to `\+ (Cond, \+ Action)`, so it is negation as failure underneath: supported but discouraged (a transition construct, like `once/1` and `\+`, being phased out).
+Universal quantification: succeeds if `Action` succeeds for every solution of `Cond`. Desugars to `\+ (Cond, \+ Action)`, so it is negation as failure underneath. **Refused in Clausal Prolog from 2.0** (operator ruling 2026-11-28), like `!`, `->` and `*->`: a `.clausal` body that uses it does not load, and a goal built and called at run time (`call/N`, the goal of `findall/3`, `-g`) throws `error(existence_error(procedure, forall/2), _)`. It remains in a `.pl` (full ISO) module, the seam and the Python API. In Clausal Prolog, collect and check: `findall(X, Cond, Xs), maplist(Check, Xs)`, or `maplist/2` over the list directly (see [Meta-Predicates](meta_predicates.md)).
 
 ??? info "Implementation & tests"
     **Seam tests:** `tests/fixtures/meta_test.seam`
@@ -1243,7 +1243,7 @@ Post an all-different constraint on a list of integer-constrained variables. Pro
 ```
 True structural equality (ISO `==/2`: `T1 == T2`; the seam writes it quoted, `'=='(T1, T2)`). Succeeds if `T1` and `T2` are identical after dereferencing variables, **without** binding any variables and **without** evaluating arithmetic. Recursively walks compound terms (cells), lists, SegLists, DictTerms, and user-defined term dataclasses.
 
-For structural inequality use `T1 \== T2` (or `\+ structural_eq(T1, T2)`).
+For structural inequality use `T1 \== T2`.
 
 ??? info "Implementation & tests"
     **Implementation:** `clausal/logic/builtins/constraints.py` → `clausal/logic/constraints.py:structural_eq`
@@ -3437,8 +3437,8 @@ right-hand column is what it writes for the same meaning.
 | `X == Y`, `X != Y` | arithmetic equality / disequality constraint (clpz's `#=` / `#\\=`) | `X #= Y`, `X #\= Y` |
 | `X < Y`, `X <= Y`, `X > Y`, `X >= Y` | arithmetic ordering constraints | `X #< Y`, `X #=< Y`, `X #> Y`, `X #>= Y` |
 | `X in Coll` | membership: enumerates the elements of `Coll` | `in_(X, Coll)` |
-| `X not in Coll` | negated membership check | `\+ in_(X, Coll)` |
-| `not Goal` | negation as failure | `\+ Goal` |
+| `X not in Coll` | negated membership check | none: refused from 2.0 (`maplist(dif(X), Coll)` is the monotone form) |
+| `not Goal` | negation as failure | none: `\+ Goal` is refused from 2.0 (ISO `\+` in a `.pl` module) |
 
 ---
 

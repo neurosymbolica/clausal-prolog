@@ -197,8 +197,12 @@ do_work(_).
 test("guarded") :-
     get_logger("myapp.guard", L),
     set_level(L, "info"),
-    \+ is_enabled_for(L, "debug"),
     process(L, "abc").
+
+test("debug is off at info", fail) :-
+    get_logger("myapp.guard", L),
+    set_level(L, "info"),
+    is_enabled_for(L, "debug").
 ```
 
 ---

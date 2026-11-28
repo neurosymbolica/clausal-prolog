@@ -1,6 +1,6 @@
 # Control
 
-Control predicates manage execution flow — forcing determinism, measuring
+Control predicates manage execution flow — determinism, measuring
 performance, limiting time, and controlling search. For delayed execution, see
 [Coroutining](coroutining.md).
 
@@ -14,38 +14,39 @@ Clausal's Python-syntax surface, spells the same goals in Python syntax.)
 
 ### once/1
 
-`once(Goal)` — call `Goal` and commit to the first solution. Prevents
-backtracking into the goal.
+`once(Goal)` is ISO's committing construct: call `Goal` and keep only its
+first solution.
 
-!!! warning "Supported but discouraged"
+!!! warning "Refused in Clausal Prolog from 2.0"
 
-    `once/1` is a **transition construct**, like `\+` and `forall/2`: it works
-    and will keep working while it is phased out, but it commits to a first
+    From release 2.0, Clausal Prolog refuses `once/1`, as it refuses `\+`/1
+    and `forall/2` (operator ruling 2026-11-28). It commits to a first
     solution, which gives up monotonicity (adding a constraint can lose the
-    answer you wanted). Prefer a predicate that is deterministic by
-    construction, or [`if_/3`](reified_ite.md) with a reifiable condition.
-    Both are shown below.
+    answer you wanted). A `.clausal` module that calls it does not load:
 
-```clausal
-test("first only") :-
-    once(in_(X, [1, 2, 3])),
-    X == 1.
-```
+    ```text
+    `once/1` (committed choice) is not provided in Clausal Prolog; write dif/2,
+    if_/3 or a deterministic predicate, or put the code in a .pl module, which
+    runs it as ISO
+    ```
 
-`once` is what you reach for when you know a predicate has multiple solutions
-but you only want the first:
+    A goal built and called at run time (`call/N`, the goal of `findall/3`,
+    `-g`) throws `error(existence_error(procedure, once/1), _)`:
 
-```clausal
-any_member(ELEM, LIST) :-
-    once(in_(ELEM, LIST)).
+    ```clausal
+    test("once/1 is refused at run time") :-
+        G = once(true),
+        catch(call(G), error(existence_error(procedure, once/1), _), E = refused),
+        E == refused.
+    ```
 
-test("any") :-
-    any_member(X, [10, 20, 30]),
-    X == 10.
-```
+    `once/1` is still there in a `.pl` (full ISO) module and in the
+    [seam](syntax.md) and the Python API. In Clausal Prolog, write a predicate
+    that is deterministic by construction, or use [`if_/3`](reified_ite.md)
+    with a reifiable condition. Both are shown below.
 
-The cut-free alternative is to write the predicate so it has only the one
-solution you want:
+Where `once(in_(X, List))` took the first member, write the predicate so it
+has only the one solution you want:
 
 ```clausal
 first_member(X, [X|_]).
@@ -56,7 +57,7 @@ test("first") :-
 ```
 
 and, where `once` stood in for a condition (`( Cond -> Then ; Else )`),
-`if_/3` with a reified condition such as `memberd_t`:
+use `if_/3` with a reified condition such as `memberd_t`:
 
 ```clausal
 :- use_module(library(reif)).
@@ -78,7 +79,8 @@ test("listed") :-
 `time_goal(Goal)` — execute `Goal` and print the solution count, wall-clock
 and CPU time to stderr. The goal's solutions pass through unchanged; the line
 is printed once `Goal` is **exhausted**, so a caller that stops at the first
-solution (`once`, or an `if --` goal in a seam file) prints nothing.
+solution (`once/1` in a `.pl` module, or an `if --` goal in a seam file)
+prints nothing.
 
 ```clausal
 --8<-- "tests/fixtures/docs/control_sigs.txt:time_goal_1"
@@ -101,9 +103,9 @@ wall-clock time in seconds (as a float). Useful for programmatic benchmarking.
 
 ### call_with_time_limit/2
 
-`call_with_time_limit(Time, Goal)` — run `Goal` as [`once/1`](#once1) does
-(its first answer; its choice points are discarded), but if it has not
-answered after `Time` seconds of wall-clock time, throw the ball
+`call_with_time_limit(Time, Goal)` — run `Goal` for its first answer only
+(its choice points are discarded, as ISO's [`once/1`](#once1) does), but if
+it has not answered after `Time` seconds of wall-clock time, throw the ball
 `time_limit_exceeded`. This is SWI-Prolog's `call_with_time_limit/2`
 (library(time)), with SWI's ball: the one existing Prolog code catches.
 A timeout is never a failure.
@@ -195,11 +197,10 @@ test("a permutation") :-
 
 ## Gotchas
 
-- **`once` commits to the first solution** — it discards every remaining
-  alternative of `Goal`, not just the next one. Side effects from the first
-  solution will have happened. Clausal Prolog has no cut, and `once/1` is a
-  supported but discouraged transition construct (it is ISO's committing
-  construct, and is being phased out here); see the alternatives above.
+- **`once/1` is refused in Clausal Prolog from 2.0** — at load time, and at
+  run time with `existence_error(procedure, once/1)`, like `\+`/1 and
+  `forall/2`. Clausal Prolog has no cut and no committed choice; see the
+  alternatives above. A `.pl` module, the seam and the Python API keep it.
 - **`time_goal/1` prints to stderr** — not stdout. It won't interfere with
   [write/writeln](io.md) output.
 - **`time_goal/2` measures wall time** — on a loaded system, wall time may be

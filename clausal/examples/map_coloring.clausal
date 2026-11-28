@@ -48,14 +48,15 @@ colorable(Coloring) :-
         [victoria, VicColor],
         [tasmania, TasColor]
     ],
-    forall(
-        adjacent(RegionX, RegionY),
-        (
-            color_of(RegionX, ColorOfRegionX, Coloring),
-            color_of(RegionY, ColorOfRegionY, Coloring),
-            dif(ColorOfRegionX, ColorOfRegionY)
-        )
-    ).
+    findall(RegionX-RegionY, adjacent(RegionX, RegionY), Borders),
+    maplist(colored_apart(Coloring), Borders).
+
+% Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling 2026-11-28):
+% "every border is colored apart" is findall over the borders, then maplist.
+colored_apart(Coloring, RegionX-RegionY) :-
+    color_of(RegionX, ColorOfRegionX, Coloring),
+    color_of(RegionY, ColorOfRegionY, Coloring),
+    dif(ColorOfRegionX, ColorOfRegionY).
 
 % -- Tests --------------------------------------------------------------------
 
@@ -71,8 +72,10 @@ test("blue is a color") :-
 test("yellow is a color") :-
     color(yellow).
 
-test("purple is not a color") :-
-    \+ color(purple).
+% A negative test is test(Name, fail): Clausal Prolog refuses \+/once/forall
+% from 2.0 (operator ruling 2026-11-28).
+test("purple is not a color", fail) :-
+    color(purple).
 
 test("wa adjacent to nt") :-
     adjacent(western_australia, northern_territory).

@@ -60,8 +60,8 @@ Any one proper list fixes the length: `pairs_keys_values(P, [x, y], V)` gives
 `P = [x-_A, y-_B]` and `V = [_A, _B]`.
 
 ```clausal
-test("not a pair fails") :-
-    \+ pairs_keys_values([1-a, b], _K, _V).
+test("not a pair fails", fail) :-
+    pairs_keys_values([1-a, b], _K, _V).
 ```
 
 ### pairs_keys/2

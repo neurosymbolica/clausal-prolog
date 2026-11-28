@@ -387,9 +387,12 @@ parsed exactly with no chance of a float in the pipeline.
 amount_value(V) :-
     strip_units(constant(amount), V).    % V = Decimal('7.89')
 
-test("no unit left") :-
+test("no unit left", fail) :-
     amount_value(V),
-    \+ quantity(V),
+    quantity(V).
+
+test("a plain number") :-
+    amount_value(V),
     V * 100 =:= 789.
 ```
 
@@ -1397,8 +1400,8 @@ unit_price(P) :-
     currency_code(EURO, eur),
     money_precise("0.0034", EURO, P).
 
-test("under the limit") :-
-    \+ over_limit(constant(net)).
+test("under the limit", fail) :-
+    over_limit(constant(net)).
 
 test("gross") :-
     with_vat(constant(net), G),

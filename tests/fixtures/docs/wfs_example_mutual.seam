@@ -1,0 +1,22 @@
+# Doc snippet fixtures for docs/wfs.md, Example 2 (tabled negation through
+# the seam's `not`; Clausal Prolog refuses \+ from 2.0).
+
+# --8<-- [start:program]
+-table(even_node/1)
+-table(odd_node/1)
+
+edge(1, 2),
+edge(2, 3),
+edge(3, 4),
+edge(4, 1),
+
+even_node(X) <- (edge(X, Y), not odd_node(Y))
+
+odd_node(X) <- (edge(X, Y), not even_node(Y))
+
+# On this pure cycle every node is an answer of both, each Undefined.
+test("all four nodes answer, undefined") <- (
+    findall(X, even_node(X), [1, 2, 3, 4]),
+    findall(X, odd_node(X), [1, 2, 3, 4])
+)
+# --8<-- [end:program]

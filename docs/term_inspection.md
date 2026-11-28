@@ -78,8 +78,8 @@ test("second arg") :-
 test("third arg") :-
     arg(3, point(10, 20, 30), 30).
 
-test("out of range fails") :-
-    \+ arg(4, point(10, 20, 30), _).
+test("out of range fails", fail) :-
+    arg(4, point(10, 20, 30), _).
 
 test("atomic term") :-
     catch(arg(1, abc, _), error(E, _), true),

@@ -1,0 +1,19 @@
+# Doc snippet fixtures for docs/wfs.md, Example 1.  Clausal Prolog refuses
+# \+/once/forall from 2.0 (operator ruling 2026-11-28), so tabled negation is
+# the seam's `not` (or a .pl module's \+).
+
+# --8<-- [start:program]
+-table(wins/1)
+
+move('a', 'b'),
+move('b', 'c'),
+move('c', 'a'),
+
+wins(X) <- (move(X, Y), not wins(Y))
+# --8<-- [end:program]
+
+# --8<-- [start:tests]
+# A plain query yields every non-false answer, unmarked: here all three,
+# each Undefined (query_wfs reports the truth values).
+test("every position is an answer, none definite") <- findall(X, wins(X), ['a', 'b', 'c'])
+# --8<-- [end:tests]

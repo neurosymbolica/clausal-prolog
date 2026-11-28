@@ -315,45 +315,26 @@ After the SLG leader finishes driving all consumers and no new answers appear, `
 
 ### Example: symmetric game
 
-```clausal
-:- table(win/1).
+From release 2.0, Clausal Prolog refuses `\+`/1 (with `once/1` and
+`forall/2`; operator ruling 2026-11-28), so a tabled negation is written in
+the [seam](syntax.md), whose negation is `not Goal`, as in the two examples
+here, or in a `.pl` (full ISO) module as `\+ win(Y)`:
 
-move(1, 2).
-move(2, 1).
-
-win(X) :-
-    move(X, Y),
-    \+ win(Y).
-
-% Both answers are undefined; a plain query yields them unmarked.
-test("both positions answer") :-
-    findall(X, win(X), XS),
-    msort(XS, [1, 2]).
+```seam
+--8<-- "tests/fixtures/docs/tabling_example_symmetric_game.seam:program"
 ```
 
-`win(1)` depends on `\+ win(2)`, and `win(2)` depends on `\+ win(1)`. Both are unfounded — WFS assigns truth value `undefined` to both.
+`win(1)` depends on `not win(2)`, and `win(2)` depends on `not win(1)`. Both are unfounded — WFS assigns truth value `undefined` to both.
 
 ### Example: asymmetric game
 
-```clausal
-:- table(win/1).
-
-move(a, b).
-move(b, a).
-move(a, c).
-
-win(X) :-
-    move(X, Y),
-    \+ win(Y).
-
-test("a wins, b and c do not") :-
-    findall(X, win(X), XS),
-    XS == [a].
+```seam
+--8<-- "tests/fixtures/docs/tabling_example_asymmetric_game.seam:program"
 ```
 
 - `win(c)` = false (no moves from `c`)
-- `win(a)` = true (via `move(a, c)`, `\+ win(c)` succeeds)
-- `win(b)` = false (`\+ win(a)` fails because `win(a)` is true)
+- `win(a)` = true (via `move(a, c)`, `not win(c)` succeeds)
+- `win(b)` = false (`not win(a)` fails because `win(a)` is true)
 
 ### Truth value inspection
 
@@ -387,7 +368,7 @@ Non-tabled predicates fall through to the existing inline NAF codegen (no behavi
 
 - **Variant-only tabling.** Two calls are the same subgoal only if their arguments are structurally identical (modulo unbound variables). Subsumption-based tabling (where `p(1, X)` subsumes `p(1, 2)`) is not implemented.
 - **No answer subsumption.** All answers are kept. There is no mechanism for lattice-based answer combination (e.g., keeping only the maximum).
-- **First-answer cost.** A tabled call computes its whole table before its first answer, so `once/1` over a large table pays for all of it, and a call whose table is infinite never answers (Q3 above; operator ruling D74, 2026-10-19).
+- **First-answer cost.** A tabled call computes its whole table before its first answer, so taking only the first answer (the seam's `once`, or ISO `once/1` in a `.pl` module) of a large table pays for all of it, and a call whose table is infinite never answers (Q3 above; operator ruling D74, 2026-10-19).
 - **Side effects during incomplete evaluation.** Python code called from within a tabled predicate may observe intermediate state when the table is still evaluating. This is documented, not prevented.
 
 ---

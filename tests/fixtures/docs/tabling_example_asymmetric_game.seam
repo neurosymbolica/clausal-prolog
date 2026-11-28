@@ -1,0 +1,14 @@
+# Doc snippet fixtures for docs/tabling.md, "Example: asymmetric game"
+# (tabled negation through the seam's `not`; Clausal Prolog refuses \+ from 2.0).
+
+# --8<-- [start:program]
+-table(win/1)
+
+move('a', 'b'),
+move('b', 'a'),
+move('a', 'c'),
+
+win(X) <- (move(X, Y), not win(Y))
+
+test("a wins, b and c do not") <- findall(X, win(X), ['a'])
+# --8<-- [end:program]

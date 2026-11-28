@@ -8,8 +8,13 @@ test("evaluation: float division") :-
     Y is 6 / 2, Y == 3.0.
 
 test("evaluation: rdiv is exact") :-
-    X is rdiv(7, 2), X =:= 7 rdiv 2, \+ integer(X),
+    X is rdiv(7, 2), X =:= 7 rdiv 2,
     Y is rdiv(6, 2), Y == 3.
+
+% Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+% 2026-11-28): a negative check is a test(Name, fail).
+test("evaluation: 7 rdiv 2 is not an integer", fail) :-
+    X is rdiv(7, 2), integer(X).
 
 test("evaluation: zero divisor") :-
     catch(_ is 1 / 0, E, true),
@@ -38,8 +43,11 @@ test("rational/1 and in_q/3") :-
     rational(_),
     rational([_, _, _]),
     in_q(X, 0, 10), {X = 10},
-    rational(Y), {0 =< Y, Y =< 10}, \+ {Y = 11},
+    rational(Y), {0 =< Y, Y =< 10},
     in_q([_, _, _], 0, 10).
+
+test("in_q/3: a value outside the bounds", fail) :-
+    rational(Y), {0 =< Y, Y =< 10}, {Y = 11}.
 
 % maximize_2_and_minimize_2 (and dispatch_table: the same lp/3)
 lp(X, Y, OBJ) :-
@@ -64,11 +72,13 @@ test("bounds: LO = 3, HI = 10, X unbound") :-
 test_entailed(X) :-
     in_q(X, 0, 100),
     {X =< 4},
-    entailed(X =< 5),
-    \+ entailed(X =< 3).
+    entailed(X =< 5).
 
-test("entailed: X =< 4 implies X =< 5, not X =< 3") :-
+test("entailed: X =< 4 implies X =< 5") :-
     test_entailed(X), var(X).
+
+test("entailed: X =< 4 does not imply X =< 3", fail) :-
+    in_q(X, 0, 100), {X =< 4}, entailed(X =< 3).
 
 test("entailed: X =< 4 implies X =\\= 5") :-
     {X =< 4}, entailed(X =\= 5).

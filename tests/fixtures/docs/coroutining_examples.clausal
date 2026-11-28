@@ -80,15 +80,15 @@ with_lock(GOAL) :-
 test("cleanup releases the lock") :-
     findall(L, with_lock(held(L)), LS),
     LS == [lock],
-    \+ held(_).
+    findall(L2, held(L2), []).
 
 % Call fails — Cleanup still runs, overall fails
 test("scc call fails", fail) :-
     with_lock(in_(_, [])).
 
 test("the lock is released after a failure") :-
-    \+ with_lock(in_(_, [])),
-    \+ held(_).
+    findall(x, with_lock(in_(_, [])), []),
+    findall(L, held(L), []).
 % --8<-- [end:setup_call_cleanup_3_ex2]
 
 % --8<-- [start:call_cleanup_2_ex2]

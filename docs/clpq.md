@@ -71,8 +71,10 @@ test("two, bound later") :-
     Q == 10.
 
 test("within") :-
-    within(5),
-    \+ within(11).
+    within(5).
+
+test("not within", fail) :-
+    within(11).
 
 test("box and half") :-
     box(X, Y),

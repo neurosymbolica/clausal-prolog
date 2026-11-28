@@ -162,14 +162,34 @@ deterministic in the first place. The condition of `if_/3` must be
 such as `memberd_t(X, Xs)` or `X = Y`, never a plain goal. The same rule
 applies to `{!}` in a grammar body.
 
-`once/1`, `\+/1` and `forall/2` are still supported, but they are
-**transition constructs, supported but discouraged**: each commits to a
-first solution (or tests by failure), which gives up monotonicity, and they
-are being phased out like a ratchet. Reach for the forms above first:
+### No negation as failure, no committed choice
+
+From release 2.0, `\+/1`, `once/1` and `forall/2` are refused too (operator
+ruling 2026-11-28): each commits to a first solution or tests by failure,
+which gives up monotonicity. A body that uses one does not load:
+
+```text
+c.clausal:3: `\+` (negation as failure) is not provided in Clausal Prolog;
+write dif/2, if_/3 or a deterministic predicate, or put the code in a .pl
+module, which runs it as ISO
+```
+
+`once/1` is named "`once/1` (committed choice)" and `forall/2` "`forall/2`
+(negation as failure)". A goal built and called at run time (`call/N`, the
+goal of `findall/3`, `-g`) is refused with
+`error(existence_error(procedure, (\+)/1), _)`, and the same with `once/1`
+and `forall/2`, the error an ISO system gives for a procedure it does not
+provide. All three remain in a `.pl` (full ISO) module; the
+[seam](syntax.md) keeps `not Goal`, and the Python API is unchanged.
+
+Use the forms above instead: `dif/2` for `\+ X = Y`, `if_/3` with a
+reified condition, a predicate that is deterministic by construction, and
+`findall/3` with `maplist/2` for `forall/2`. A test that a goal fails is
+`test(Name, fail) :- Goal.`:
 
 ```prolog
 % pure.clausal
-:- module(pure, [first_member/2, listed/3]).
+:- module(pure, [first_member/2, listed/3, positive/1]).
 :- use_module(library(reif)).
 
 % member(X, Xs), !   becomes a predicate that is deterministic by construction.
@@ -181,6 +201,11 @@ listed(X, Xs, R) :- if_(memberd_t(X, Xs), R = yes, R = no).
 test(first_member) :- first_member(X, [a, b]), X == a.
 test(listed) :- listed(b, [a, b], yes), listed(c, [a, b], no).
 test(listed_most_general) :- findall(R, listed(_, [a, b], R), [yes, yes, no]).
+test(not_listed, fail) :- listed(c, [a, b], yes).
+
+% forall(member(X, Xs), X > 0)   becomes maplist/2.
+positive(X) :- X > 0.
+test(all_positive) :- maplist(positive, [1, 2, 3]).
 
 :- end_module(pure).
 ```

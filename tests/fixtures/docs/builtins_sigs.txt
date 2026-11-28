@@ -1,11 +1,11 @@
 % === Control Flow ===
 
 --8<-- [start:once_1]
-once(+Goal)
+once(+Goal)    % refused in Clausal Prolog from 2.0
 --8<-- [end:once_1]
 
 --8<-- [start:not_1]
-\+ +Goal       % Clausal Prolog (ISO)
+\+ +Goal       % ISO; refused in Clausal Prolog from 2.0
 not +Goal      % the seam's spelling
 --8<-- [end:not_1]
 
@@ -81,7 +81,7 @@ setof(+Template, +Goal, -Set)
 --8<-- [end:setof_3]
 
 --8<-- [start:forall_2]
-forall(+Cond, +Action)
+forall(+Cond, +Action)    % refused in Clausal Prolog from 2.0
 --8<-- [end:forall_2]
 
 --8<-- [start:call_nth_2]

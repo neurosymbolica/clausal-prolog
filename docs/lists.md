@@ -26,8 +26,8 @@ palindrome(XS) :-
 test("palindrome") :-
     palindrome([1, 2, 1]).
 
-test("not palindrome") :-
-    \+ palindrome([1, 2, 3]).
+test("not palindrome", fail) :-
+    palindrome([1, 2, 3]).
 ```
 
 ---
@@ -377,7 +377,7 @@ rotate([FIRST|REST], YS) :-
 
 ### partition by predicate
 
-Using [call/N](higher_order.md#call18-and-call_goal18) to apply a predicate argument:
+Using [call/N](higher_order.md#call18-and-call_goal18) to apply a predicate argument, and [if_/3](reified_ite.md) to choose the side without negation:
 
 ```clausal
 --8<-- "tests/fixtures/docs/lists_examples.clausal:partition_example"

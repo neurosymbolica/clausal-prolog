@@ -50,17 +50,22 @@ q(X, R) :-
 test("three answers") :-
     findall(X-R, q(X, R), [a-yes, b-yes, _-no]).
 
-test("the third answer is constrained") :-
+% The no answer carries dif(X, a) and dif(X, b), so binding X to a or b fails.
+test("the third answer refuses a", fail) :-
     q(X, no),
-    \+ X = a,
-    \+ X = b.
+    X = a.
+
+test("the third answer refuses b", fail) :-
+    q(X, no),
+    X = b.
 ```
 
 A plain goal is not a condition: like Scryer, Clausal Prolog calls it with
 one more argument, the truth value, so `if_(atom(X), R = yes, R = no)` raises
-`existence_error(procedure, atom/2)`. When the plain goal is semidet, write
-it as two exclusive alternatives, `( atom(X), R = yes ; \+ atom(X), R = no )`,
-or define the reified `p_t/2`.
+`existence_error(procedure, atom/2)`. When the plain goal is semidet, define
+the reified `p_t/2`: one clause per truth value, as `ge_t/3` below. (Clausal
+Prolog refuses `\+` from 2.0, so `( atom(X), R = yes ; \+ atom(X), R = no )`
+is ISO only, for a `.pl` module.)
 
 The seam's `if_` takes the same conditions, spelled `X is Y`, `X is not Y`,
 `A and B` and `A or B`, and also reifies the [CLP(ℤ)](constraints.md)
@@ -168,9 +173,9 @@ check(X, R) :-
 test("two answers") :-
     findall(R, check(_, R), [equal, different]).
 
-test("the else answer carries dif(X, 1)") :-
+test("the else answer carries dif(X, 1)", fail) :-
     check(X, different),
-    \+ X = 1.
+    X = 1.
 ```
 
 when `X` is unbound, this produces two solutions: `X = 1, R = equal` and `dif(X, 1), R = different`.
@@ -369,7 +374,7 @@ Clausal Prolog avoids this entirely:
 
 - **`if_` requires a reifiable condition**: ground cases are deterministic (no choicepoints), undetermined cases explore both branches with proper constraints, and a closure's every answer is explored.
 - **A plain goal is not a condition**: the seam refuses it at load time rather than run it as a soft cut; Clausal Prolog's `if_/3` calls it with one more argument (the truth value), as library(reif) does.
-- **Users who still want first-solution commitment** can use `once()`, which is supported but discouraged (see below): prefer `if_/3` with a reifiable condition, or a predicate written to be deterministic.
+- **No first-solution commitment**: from 2.0, Clausal Prolog refuses `once/1` (with `\+`/1 and `forall/2`); write `if_/3` with a reifiable condition, or a predicate written to be deterministic. The seam's `once()` (below) and a `.pl` module's `once/1` remain.
 
 The result is a system where goal reordering is always safe and adding constraints never loses solutions.
 
@@ -397,7 +402,7 @@ Key properties:
 - **Failing goal = no solutions**: if the inner goal has no solutions, the continuation is never reached.
 - **Works in both simple and trampoline modes**: inner goal always compiles in simple mode (sub-generator pattern).
 
-`once()` is a **transition construct, supported but discouraged**, like `\+` and `forall/2`: it is ISO's `once/1`, it keeps working while it is phased out, and it gives up monotonicity, so new code should prefer `if_/3` with a reifiable condition or a deterministic predicate. It is not an `if_` condition (it is a plain goal); commit inside a reified closure instead. See also [Control](control.md) for other control-flow predicates.
+`once()` is the seam's spelling of ISO's `once/1`. It gives up monotonicity, so new code should prefer `if_/3` with a reifiable condition or a deterministic predicate. From release 2.0, Clausal Prolog (`.clausal`) refuses `once/1`, with `\+`/1 and `forall/2` (operator ruling 2026-11-28): at load time, and at run time with `error(existence_error(procedure, once/1), _)`. The seam and `.pl` (full ISO) modules keep it. It is not an `if_` condition (it is a plain goal); commit inside a reified closure instead. See also [Control](control.md) for other control-flow predicates.
 
 ---
 

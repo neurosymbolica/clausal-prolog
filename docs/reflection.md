@@ -221,8 +221,8 @@ shape_xy(Src) :-
 test("shape matches") :-
     shape_xy("my_pred(X, Y) <- (goalx(X), goaly(Y))\n").
 
-test("shared variables are enforced") :-
-    \+ shape_xy("my_pred(X, Y) <- (goalx(Y), goaly(X))\n").
+test("shared variables are enforced", fail) :-
+    shape_xy("my_pred(X, Y) <- (goalx(Y), goaly(X))\n").
 ```
 
 In the seam, inside a reflection builtin's argument, a ``(HEAD <- BODY)``
@@ -307,7 +307,8 @@ defined_name(Src, Name) :-
 
 undefined_call(Src, Name) :-
     called_predicate(Src, Name, _),
-    \+ defined_name(Src, Name).
+    findall(DEFINED, defined_name(Src, DEFINED), DEFINED_NAMES),
+    maplist(dif(Name), DEFINED_NAMES).
 
 test("undefined call") :-
     findall(Name,

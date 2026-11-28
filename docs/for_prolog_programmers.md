@@ -168,9 +168,10 @@ An uncaught error prints the term first, as Scryer does:
 ### [Meta-predicates](meta_predicates.md)
 
 [`findall/3`, `bagof/3`, `setof/3`](meta_predicates.md) and
-[`call/1..8`](higher_order.md) are builtins. So are `forall/2`, `\+/1` and
-`once/1`, which are supported but discouraged: they are transition
-constructs, being phased out (see [No cut, by design](#no-cut-by-design) below).
+[`call/1..8`](higher_order.md) are builtins. `forall/2`, `\+/1` and
+`once/1` are not: from 2.0 Clausal Prolog refuses them (see
+[No cut, by design](#no-cut-by-design) below); write `findall/3` with
+`maplist/2` for `forall/2`.
 
 ### [Modules](import.md)
 
@@ -238,10 +239,24 @@ Where you would use a cut or `->`, Clausal Prolog offers:
 - **[First-argument indexing](indexing.md)** — automatic, so the green cuts
   that only removed a choice point are unnecessary
 
-`once/1`, `\+/1` and `forall/2` still work, but they are transition
-constructs and are **supported but discouraged**: they commit to a first
-solution or test by failure, so they are not monotone, and they are being
-phased out. Prefer the forms above.
+From 2.0, `\+/1`, `once/1` and `forall/2` are refused too (operator ruling
+2026-11-28): they commit to a first solution or test by failure, so they are
+not monotone. A body that uses one does not load:
+
+```text
+c.clausal:3: `\+` (negation as failure) is not provided in Clausal Prolog;
+write dif/2, if_/3 or a deterministic predicate, or put the code in a .pl
+module, which runs it as ISO
+```
+
+A goal built and called at run time raises
+`error(existence_error(procedure, (\+)/1), _)` (and likewise `once/1` and
+`forall/2`), what an ISO system answers for a procedure it does not provide.
+All three still run in a `.pl` module, which is full ISO, and the seam keeps
+`not Goal`. In Clausal Prolog, use the forms above: `dif/2` for `\+ X = Y`,
+`if_/3`, a deterministic predicate for `once/1`, and `findall/3` with
+`maplist/2` for `forall/2`. A test that a goal fails is
+`test(Name, fail) :- Goal.`
 
 ```prolog
 % pure.clausal
@@ -269,6 +284,8 @@ test(sign_general) :- findall(X-S, sign(X, S), [0-zero, _-nonzero]).
 test(first_member) :- first_member(X, [a, b]), X == a.
 test(listed) :- listed(b, [a, b], yes), listed(c, [a, b], no).
 test(listed_most_general) :- findall(R, listed(_, [a, b], R), [yes, yes, no]).
+% \+ listed(c, [a, b], yes) is written as a test that fails.
+test(not_listed, fail) :- listed(c, [a, b], yes).
 
 :- end_module(pure).
 ```
@@ -434,7 +451,7 @@ the spellings differ:
 | `X = Y` | `X is Y` | In the seam `is` **unifies** |
 | `X is E`, `X #= E` | `X == E` | In the seam `==` **evaluates** (CLP(ℤ) equality) |
 | `X =\= Y`, `X #\= Y` | `X != Y` | `#` starts a Python comment |
-| `\+ G` | `not G` | |
+| `\+ G` | `not G` | `\+` is ISO (`.pl`); Clausal Prolog refuses it from 2.0 |
 | `dif(X, Y)` | `X is not Y` or `dif(X, Y)` | |
 | `a --> b, c.` | `a >> (b, c)` | |
 | `:- module(m, [p/1]).` … `:- end_module(m).` | `-module(m, [p(X)])` | No `end_module` in the seam |

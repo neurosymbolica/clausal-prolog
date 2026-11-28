@@ -21,7 +21,9 @@ They are removed in 2.0.
 - Three source surfaces, told apart by extension (see
   [Clausal Prolog](clausal_prolog.md)):
     - `.clausal`: **Clausal Prolog**, cut-free ISO-like Prolog, always read
-      by the native ISO front end. `!`, `->` and `*->` are refused, a module
+      by the native ISO front end. `!`, `->` and `*->` are refused; from 2.0
+      so are `\+`/1, `once/1` and `forall/2`, at load time and at run time
+      (`existence_error(procedure, Name/Arity)`), while `.pl` keeps them. A module
       file must end with `:- end_module(Name).`, and it may not import a
       `.pl` module (`permission_error(access, prolog_module, M)`).
     - `.seam`: **the seam**, the Python-syntax surface (the clause forms and

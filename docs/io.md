@@ -459,11 +459,11 @@ show_deep(TERM) :-
 test("list fib") :-
     debug_fib.
 
-test("an unbound indicator fails") :-
-    \+ listing(_).
+test("an unbound indicator fails", fail) :-
+    listing(_).
 
-test("a predicate with no clauses fails") :-
-    \+ listing(nosuch/3).
+test("a predicate with no clauses fails", fail) :-
+    listing(nosuch/3).
 
 test("a bare atom is not an indicator") :-
     catch(listing(fib),

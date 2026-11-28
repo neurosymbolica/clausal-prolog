@@ -5,6 +5,8 @@ succeed or fail — they never bind variables.
 
 Examples on this page are [Clausal Prolog](clausal_prolog.md) (`.clausal`),
 which uses ISO Prolog syntax.
+A `test(Name, fail)` clause is a negative test: it passes when its goal has
+no solution (Clausal Prolog has no `\+`).
 
 ---
 
@@ -26,8 +28,8 @@ which uses ISO Prolog syntax.
 test("unbound") :-
     var(_).
 
-test("bound fails") :-
-    \+ var(42).
+test("bound fails", fail) :-
+    var(42).
 ```
 
 ### nonvar/1
@@ -45,8 +47,8 @@ test("string") :-
 test("list") :-
     nonvar([1, 2]).
 
-test("unbound") :-
-    \+ nonvar(_).
+test("unbound", fail) :-
+    nonvar(_).
 ```
 
 ---
@@ -104,11 +106,11 @@ test("bare atom") :-
 test("quoted atom") :-
     atom('hello world').
 
-test("string is not atom") :-
-    \+ atom("hello").
+test("string is not atom", fail) :-
+    atom("hello").
 
-test("int is not atom") :-
-    \+ atom(42).
+test("int is not atom", fail) :-
+    atom(42).
 ```
 
 ### string/1 and is_str/1
@@ -136,14 +138,14 @@ test("empty list") :-
 test("char list") :-
     string([h, i]).
 
-test("not str") :-
-    \+ is_str(42).
+test("not str", fail) :-
+    is_str(42).
 
-test("list with a non-char") :-
-    \+ string([1, 2]).
+test("list with a non-char", fail) :-
+    string([1, 2]).
 
-test("atom is not a string") :-
-    \+ string(red).
+test("atom is not a string", fail) :-
+    string(red).
 ```
 
 ### atomic/1
@@ -158,8 +160,8 @@ test("atom is atomic") :-
 test("number is atomic") :-
     atomic(42).
 
-test("string is not atomic") :-
-    \+ atomic("red").
+test("string is not atomic", fail) :-
+    atomic("red").
 ```
 
 ### integer/1
@@ -171,11 +173,11 @@ Python's `bool` is a subclass of `int`).
 test("int") :-
     integer(42).
 
-test("not float") :-
-    \+ integer(3.14).
+test("not float", fail) :-
+    integer(3.14).
 
-test("true is an atom") :-
-    \+ integer(true).
+test("true is an atom", fail) :-
+    integer(true).
 ```
 
 A Python `bool` has no `.clausal` literal (`true` is an atom); it reaches a
@@ -194,12 +196,14 @@ test("not bool") <- (not integer(True))
 test("float") :-
     float_(3.14).
 
-test("not int") :-
-    \+ float_(42).
+test("not int", fail) :-
+    float_(42).
 
 test("ISO float/1") :-
-    float(3.14),
-    \+ float(42).
+    float(3.14).
+
+test("ISO float/1 is false for an int", fail) :-
+    float(42).
 ```
 
 ### number/1
@@ -213,8 +217,8 @@ test("int") :-
 test("float") :-
     number(3.14).
 
-test("not str") :-
-    \+ number("42").
+test("not str", fail) :-
+    number("42").
 ```
 
 The bool case, in the seam (see [integer/1](#integer1)):
@@ -241,8 +245,8 @@ point(1, 2, 3).
 test("compound") :-
     compound(point(1, 2, 3)).
 
-test("atom is not compound") :-
-    \+ compound(red).
+test("atom is not compound", fail) :-
+    compound(red).
 ```
 
 ### callable_/1
@@ -265,12 +269,14 @@ test("compound") :-
 test("string is a list, so callable") :-
     callable_("hello").
 
-test("not int") :-
-    \+ callable_(42).
+test("not int", fail) :-
+    callable_(42).
 
 test("ISO callable/1") :-
-    callable("hello"),
-    \+ callable(42).
+    callable("hello").
+
+test("ISO callable/1 is false for an int", fail) :-
+    callable(42).
 
 test("calling a string") :-
     catch((call("foo"), fail),
@@ -299,8 +305,8 @@ test("string is a list") :-
 test("empty string is a list") :-
     is_list("").
 
-test("not int") :-
-    \+ is_list(42).
+test("not int", fail) :-
+    is_list(42).
 ```
 
 ### is_chars/1
@@ -316,8 +322,8 @@ test("string") :-
 test("list") :-
     is_chars([1, 2, 3]).
 
-test("not int") :-
-    \+ is_chars(42).
+test("not int", fail) :-
+    is_chars(42).
 ```
 
 | Predicate | `"hello"` | `[h, i]` | `[]` | `[1, 2]` | Purpose |
@@ -354,8 +360,8 @@ test("ground int") :-
 test("ground list") :-
     ground([1, 2, 3]).
 
-test("unbound fails") :-
-    \+ ground([1, _, 3]).
+test("unbound fails", fail) :-
+    ground([1, _, 3]).
 ```
 
 This is useful as a guard before [arithmetic](arithmetic.md) or [I/O](io.md) operations that require all
@@ -369,8 +375,8 @@ safe_print(X) :-
 test("prints a ground term") :-
     safe_print(hello).
 
-test("refuses a partial term") :-
-    \+ safe_print(point(1, _, 3)).
+test("refuses a partial term", fail) :-
+    safe_print(point(1, _, 3)).
 ```
 
 ---
@@ -381,8 +387,10 @@ test("refuses a partial term") :-
 
 Clausal Prolog has no cut, so **every** clause whose guard holds answers: keep the
 guards mutually exclusive. A string is a list, so the list clause must exclude
-character sequences with `\+ is_str(X)` — and because `is_str/1` is the term
-test, `[]` and every character list land in the text clause too:
+character sequences. Clausal Prolog has no `\+` either, so the list clause says
+"`is_str/1` has no answer for `X`" with `findall(x, is_str(X), [])` — sound
+here, because `X` is already bound when it runs. And because `is_str/1` is the
+term test, `[]` and every character list land in the text clause too:
 
 ```clausal
 :- use_module(library(clpz)).
@@ -402,7 +410,7 @@ process(X, R) :-
 process(X, R) :-
     nonvar(X),
     is_list(X),
-    \+ is_str(X),
+    findall(x, is_str(X), []),
     length(X, N),
     R = items(N).
 
@@ -442,8 +450,8 @@ test("float sum") :-
     safe_add(1.5, 2, Z),
     Z =:= 3.5.
 
-test("unbound argument fails the guard") :-
-    \+ safe_add(1, _, _).
+test("unbound argument fails the guard", fail) :-
+    safe_add(1, _, _).
 ```
 
 ---
@@ -466,7 +474,7 @@ test("unbound argument fails the guard") :-
   fails because an atom has arity 0.
 - **Every matching clause answers** — there is no cut, so a multi-clause
   dispatcher needs mutually exclusive guards (`var(X)` / `nonvar(X)`, `is_str(X)` /
-  `\+ is_str(X)`), not clause order.
+  `findall(x, is_str(X), [])`), not clause order.
 
 ---
 

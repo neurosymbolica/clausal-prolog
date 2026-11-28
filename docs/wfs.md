@@ -2,31 +2,29 @@
 
 Well-Founded Semantics provides a sound three-valued treatment of negation for [tabled](tabling.md) predicates. Unlike simple negation-as-failure (which can loop or give wrong answers with recursive negation), WFS assigns each atom a truth value of **true**, **false**, or **undefined** — and that third value is exactly the strong-Kleene `Undefined` literal the language already has, not a separate marker.
 
-Examples on this page are [Clausal Prolog](clausal_prolog.md) (`.clausal`). The
-Python examples run in a [seam](syntax.md) (`.seam`) file, Clausal's
-Python-syntax surface, which is where Python asks logic questions.
+Examples on this page are written in the [seam](syntax.md) (`.seam`),
+Clausal's Python-syntax surface, whose negation is `not Goal`; the Python
+examples run in a seam file too, which is where Python asks logic questions.
+WFS needs negation, and from release 2.0 [Clausal Prolog](clausal_prolog.md)
+(`.clausal`) refuses negation as failure (`\+`/1, and `once/1` and
+`forall/2` with it; operator ruling 2026-11-28): at load time, and at run
+time with `error(existence_error(procedure, (\+)/1), _)`. A tabled negation
+is therefore written in a `.seam` module, as here, or in a `.pl` (full ISO)
+module, where it is ISO's `\+ wins(Y)`.
 
 ---
 
 ## when You Need WFS
 
-Standard negation-as-failure (`\+ Goal`) works fine when negation is not recursive — e.g., `\+ member(X, List)`. But when a program has **recursion through negation** on tabled predicates, NAF can loop infinitely or produce wrong answers.
+Standard negation-as-failure (`not Goal` in the seam, `\+ Goal` in ISO) works fine when negation is not recursive — e.g., `not member(X, LIST)`. But when a program has **recursion through negation** on tabled predicates, NAF can loop infinitely or produce wrong answers.
 
 WFS handles this by delaying negation until enough information is available:
 
-```clausal
-:- table(wins/1).
-
-move(a, b).
-move(b, c).
-move(c, a).
-
-wins(X) :-
-    move(X, Y),
-    \+ wins(Y).
+```seam
+--8<-- "tests/fixtures/docs/wfs_example_cycle.seam:program"
 ```
 
-Without WFS, `\+ wins(Y)` would loop or produce incorrect answers. With WFS:
+Without WFS, `not wins(Y)` would loop or produce incorrect answers. With WFS:
 
 - If `wins(Y)` is provably true → negation fails
 - If `wins(Y)` is provably false → negation succeeds
@@ -161,21 +159,10 @@ undefined answers is itself undefined, not true.
 
 A position wins if there is a move to a position that does NOT win:
 
-```clausal
-:- table(wins/1).
+```seam
+--8<-- "tests/fixtures/docs/wfs_example_cycle.seam:program"
 
-move(a, b).
-move(b, c).
-move(c, a).
-
-wins(X) :-
-    move(X, Y),
-    \+ wins(Y).
-
-% A plain query yields every non-false answer, unmarked: here all three,
-% each Undefined (query_wfs reports the truth values).
-test("every position is an answer, none definite") :-
-    findall(X, wins(X), [a, b, c]).
+--8<-- "tests/fixtures/docs/wfs_example_cycle.seam:tests"
 ```
 
 With the cyclic graph a→b→c→a, every position depends on its successor not winning, which depends on *its* successor not winning, and so on in a circle. WFS correctly assigns all positions as **`Undefined`** — there are no definite winners.
@@ -184,32 +171,15 @@ With the cyclic graph a→b→c→a, every position depends on its successor not
 
 Add a non-cyclic escape and the picture changes:
 
-```clausal
-:- table(wins/1).
-
-move(a, b).
-move(b, a).
-move(a, c).
-
-wins(X) :-
-    move(X, Y),
-    \+ wins(Y).
-
-test("a wins") :-
-    wins(a).
-
-test("b does not win", fail) :-
-    wins(b).
-
-test("c does not win", fail) :-
-    wins(c).
+```seam
+--8<-- "tests/fixtures/docs/wfs_example_asym.seam:program"
 ```
 
 Now:
 
 - `wins(c)` = **false** (no moves from c)
-- `wins(a)` = **true** (via `move(a, c)`, and `\+ wins(c)` succeeds since wins(c) is false)
-- `wins(b)` = **false** (only move is to a, but wins(a) is true, so `\+ wins(a)` fails)
+- `wins(a)` = **true** (via `move(a, c)`, and `not wins(c)` succeeds since wins(c) is false)
+- `wins(b)` = **false** (only move is to a, but wins(a) is true, so `not wins(a)` fails)
 
 ---
 
@@ -217,27 +187,8 @@ Now:
 
 WFS handles mutual recursion where two predicates depend on each other's negation:
 
-```clausal
-:- table(even_node/1).
-:- table(odd_node/1).
-
-edge(1, 2).
-edge(2, 3).
-edge(3, 4).
-edge(4, 1).
-
-even_node(X) :-
-    edge(X, Y),
-    \+ odd_node(Y).
-
-odd_node(X) :-
-    edge(X, Y),
-    \+ even_node(Y).
-
-% On this pure cycle every node is an answer of both, each Undefined.
-test("all four nodes answer, undefined") :-
-    findall(X, even_node(X), [1, 2, 3, 4]),
-    findall(X, odd_node(X), [1, 2, 3, 4]).
+```seam
+--8<-- "tests/fixtures/docs/wfs_example_mutual.seam:program"
 ```
 
 In a cycle of length 4 (1→2→3→4→1), `even_node` and `odd_node` are mutually recursive through negation. WFS resolves this: nodes whose parity is determinable get **true**/**false**, while nodes in an unfounded cycle get **undefined** — on this pure cycle, every node of both (`query_wfs` reports `Undefined` for all eight answers).
@@ -269,7 +220,7 @@ WFS only applies to **tabled** predicates. Mark them with the [`table` directive
 --8<-- "tests/fixtures/docs/misc_phase7_sigs.txt:wfs_directive"
 ```
 
-Non-tabled predicates with negation use standard negation-as-failure (which can loop on recursive negation).
+Non-tabled predicates with negation (the seam's `not`, a `.pl` module's `\+`) use standard negation-as-failure, which can loop on recursive negation.
 
 ---
 

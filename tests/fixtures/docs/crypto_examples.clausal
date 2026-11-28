@@ -52,8 +52,11 @@ test("an unbound algorithm is an instantiation error") :-
 test("sign then verify") :-
     sign("secret-key", "message", Sig),
     Sig == "287a3bd8a4fc7731a94c722079055323644d8798bd291bf9878abc9b8fd4b1d0",
-    verify("secret-key", "message", Sig),
-    \+ verify("secret-key", "another message", Sig).
+    verify("secret-key", "message", Sig).
+
+test("a signature does not verify another message", fail) :-
+    sign("secret-key", "message", Sig),
+    verify("secret-key", "another message", Sig).
 
 test("sha512 hmac") :-
     sign("sha512", "key", "data", Sig),

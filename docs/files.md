@@ -113,7 +113,11 @@ test("sorted names, as strings") :-
                                   join_path/3, write_string_to_file/2]).
 
 print_entries(DIR) :-
-    forall(directory_entries(DIR, ENTRY), format("~s~n", [ENTRY])).
+    findall(ENTRY, directory_entries(DIR, ENTRY), ENTRIES),
+    maplist(print_entry, ENTRIES).
+
+print_entry(ENTRY) :-
+    format("~s~n", [ENTRY]).
 
 test("one entry per solution") :-
     temp_directory(DIR),
@@ -247,8 +251,10 @@ is_python_file(PATH) :-
     file_extension(PATH, ".py").
 
 test("extension") :-
-    is_python_file("src/main.py"),
-    \+ is_python_file("README.md").
+    is_python_file("src/main.py").
+
+test("another extension", fail) :-
+    is_python_file("README.md").
 ```
 
 ### Temporary Files

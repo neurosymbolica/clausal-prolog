@@ -110,25 +110,21 @@ above. when these properties are violated, the core advantages are lost.
 ### Negation as failure with unbound variables
 
 `\+ Goal` is negation as failure: it holds when `Goal` has no solutions.
-(The seam spells it `not Goal`.)
 This is **not monotonic** — adding information (binding a variable) can cause
-a previously successful negation to fail.
+a previously successful negation to fail. That is why, from release 2.0,
+Clausal Prolog refuses `\+`/1, `once/1` and `forall/2` (operator ruling
+2026-11-28): at load time, and at run time with
+`error(existence_error(procedure, (\+)/1), _)`. They remain in a `.pl` (full
+ISO) module, and the seam keeps `not Goal`. In ISO Prolog (a `.pl` module):
 
-```clausal
-% Dangerous: X is unbound, so \+ in_(X, [1, 2, 3]) may behave unexpectedly
+```prolog
+% Dangerous: X is unbound, so \+ member(X, [1, 2, 3]) may behave unexpectedly
 risky(X) :-
-    \+ in_(X, [1, 2, 3]).
+    \+ member(X, [1, 2, 3]).
 
 % Commutativity is lost: the order of the goals changes the answer.
-% Binding first succeeds:
-test("bind first") :-
-    X = 5,
-    risky(X).
-
-% Negating first: risky(X) fails while X is unbound, so the
-% conjunction has no solution and its negation holds.
-test("negate first") :-
-    \+ (risky(X), X = 5).
+%   ?- X = 5, risky(X).     % binding first: true
+%   ?- risky(X), X = 5.     % negating first: false, X is unbound
 ```
 
 For disequality with unbound variables, use [`dif/2`](constraints.md) instead
@@ -148,8 +144,9 @@ test("dif survives") :-
     X = 3.
 
 % binding X to 1 later fails
-test("dif rechecks") :-
-    \+ (safe(X), X = 1).
+test("dif rechecks", fail) :-
+    safe(X),
+    X = 1.
 ```
 
 ### Arithmetic with `#=`
@@ -365,8 +362,9 @@ to search. This decoupling makes the approach flexible and versatile.
    constraint; negation-of-unification is a point-in-time check.
 
 3. **Use reified if-then-else instead of negation as failure for conditional
-   logic.** See [If-Then-Else](reified_ite.md). `\+`, `once/1` and `forall/2`
-   are supported but discouraged transition constructs, being phased out.
+   logic.** See [If-Then-Else](reified_ite.md). Clausal Prolog refuses `\+`,
+   `once/1` and `forall/2` from 2.0; a test that a goal fails is
+   `test(Name, fail) :- Goal.`
 
 4. **Name predicates relationally.** Describe what the arguments are and how
    they relate. See [Thinking Relationally](thinking_relationally.md).

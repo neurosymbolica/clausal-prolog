@@ -18,15 +18,17 @@ test("all_different exists") :-
 test("dif: terms stay different") :-
     dif(X, Y), X = 1, Y = 2.  % nv
 
-test("dif: terms become equal") :-
-    \+ (dif(X, Y), X = 1, Y = 1).  % nv
+test("dif: terms become equal", fail) :-
+    dif(X, Y), X = 1, Y = 1.  % nv
 
 test("dif: multiple constraints") :-
-    dif(X, 1), dif(X, 2), X = 3,
-    \+ (dif(Z, 1), dif(Z, 2), Z = 1).  % nv
+    dif(X, 1), dif(X, 2), X = 3.  % nv
 
-test("immediate check fails on two unbound variables") :-
-    \+ _ \= _.  % nv
+test("dif: multiple constraints, one broken", fail) :-
+    dif(Z, 1), dif(Z, 2), Z = 1.  % nv
+
+test("immediate check fails on two unbound variables", fail) :-
+    _ \= _.  % nv
 
 % ── CLP(R) unified dispatch (unified_dispatch) ──────────────────────────────
 
@@ -35,16 +37,32 @@ sqrt2(X) :-
     X * X #= 2.0,
     label_real([X], 1.0e-12).
 
+% Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+% 2026-11-28): "X is not above the bound" is a test(Name, fail).
 test("sqrt2 narrows to the root") :-
+    sqrt2(_).  % nv
+
+test("sqrt2 is not above the root", fail) :-
     sqrt2(X),
-    \+ X #> 1.4142136,
-    \+ X #< 1.4142135.  % nv
+    X #> 1.4142136.  % nv
+
+test("sqrt2 is not below the root", fail) :-
+    sqrt2(X),
+    X #< 1.4142135.  % nv
 
 test("float operand in a real constraint") :-
     in_real(X),
-    X #= 7.0 / 2,
-    \+ X #> 3.5000001,
-    \+ X #< 3.4999999.  % nv
+    X #= 7.0 / 2.  % nv
 
-test("integer division in a real constraint fails") :-
-    \+ (in_real(X), X #= 7 / 2).  % nv
+test("float operand in a real constraint: not above", fail) :-
+    in_real(X),
+    X #= 7.0 / 2,
+    X #> 3.5000001.  % nv
+
+test("float operand in a real constraint: not below", fail) :-
+    in_real(X),
+    X #= 7.0 / 2,
+    X #< 3.4999999.  % nv
+
+test("integer division in a real constraint fails", fail) :-
+    in_real(X), X #= 7 / 2.  % nv

@@ -1,0 +1,15 @@
+# Doc snippet fixtures for docs/tabling.md, "Example: symmetric game".
+# Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+# 2026-11-28), so tabled negation is the seam's `not` (or a .pl module's \+).
+
+# --8<-- [start:program]
+-table(win/1)
+
+move(1, 2),
+move(2, 1),
+
+win(X) <- (move(X, Y), not win(Y))
+
+# Both answers are undefined; a plain query yields them unmarked.
+test("both positions answer") <- (findall(X, win(X), XS), msort(XS, [1, 2]))
+# --8<-- [end:program]

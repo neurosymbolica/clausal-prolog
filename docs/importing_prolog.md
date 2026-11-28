@@ -999,7 +999,8 @@ The legacy translator (`CLAUSAL_PL_FRONTEND=translator`) **rejects** programs co
 
 - **Cut (`!/0`)** — raises `SyntaxError`. Use `dif/2`, first-argument
   indexing, constraints, `if_/3` with a reifiable condition, or a
-  deterministic predicate instead. `once/1` is supported but discouraged.
+  deterministic predicate instead. (The seam keeps `once/1`; Clausal
+  Prolog refuses it from 2.0.)
 - **If-then-else (`(C -> T ; E)`)** — raises `SyntaxError`. Use reified
   if-then-else, separate clauses with `dif/2` guards, or constraints.
 

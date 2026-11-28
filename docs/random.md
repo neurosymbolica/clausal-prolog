@@ -92,8 +92,8 @@ test("temperature") :-
     random_temperature(T),
     T >= 36.0, T < 42.0.
 
-test("empty range fails") :-
-    \+ float_between(42.0, 36.0, _).
+test("empty range fails", fail) :-
+    float_between(42.0, 36.0, _).
 ```
 
 ### integer_between/3
@@ -125,8 +125,8 @@ test("color") :-
     findall(C, pick_color(C), [COLOR]),
     in_(COLOR, [red, green, blue]).
 
-test("empty list fails") :-
-    \+ choice([], _).
+test("empty list fails", fail) :-
+    choice([], _).
 ```
 
 ### permutation/2
@@ -158,8 +158,8 @@ test("hand") :-
     draw_hand([a, b, c, d, e, f, g], HAND),
     length(HAND, 5).
 
-test("too few cards fails") :-
-    \+ draw_hand([a, b, c], _).
+test("too few cards fails", fail) :-
+    draw_hand([a, b, c], _).
 ```
 
 ### set_seed/1
@@ -199,8 +199,8 @@ risky_action(X) :-
 test("certain") :-
     maybe(1.0).
 
-test("never") :-
-    \+ maybe(0.0).
+test("never", fail) :-
+    maybe(0.0).
 ```
 
 ---

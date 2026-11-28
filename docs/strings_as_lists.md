@@ -367,8 +367,8 @@ test("list palindrome") :-
 test("string palindrome") :-
     palindrome("racecar").
 
-test("not palindrome") :-
-    \+ palindrome("hello").
+test("not palindrome", fail) :-
+    palindrome("hello").
 ```
 
 ### Character frequency

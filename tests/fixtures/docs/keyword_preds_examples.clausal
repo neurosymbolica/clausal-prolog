@@ -80,13 +80,17 @@ test("with_defaults") :-
     R == label("hi", "black", 12).
 
 test("needs_input") :-
-    needs_input(point(1, _, 3)),
-    \+ needs_input(point(1, 2, 3)).
+    needs_input(point(1, _, 3)).
+
+test("a ground point needs no input", fail) :-
+    needs_input(point(1, 2, 3)).
 
 test("describe_predicate") :-
     describe_predicate(point, 3).
 
+test("no declaration, no signature", fail) :-
+    signature(undeclared_pair, 2, _).
+
 test("no declaration, no field names") :-
-    \+ signature(undeclared_pair, 2, _),
     unbound_keys(undeclared_pair(1, _), Keys),
     Keys == [].

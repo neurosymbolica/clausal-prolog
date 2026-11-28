@@ -28,17 +28,25 @@ tag('hello').
 test("chars mode: a double-quoted literal is a string") :-
     greeting(G),
     string(G),
-    \+ atom(G),
     G = [h, e, l, l, o].  % nv
+
+% Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+% 2026-11-28): a check that must fail is a test(Name, fail).
+test("chars mode: a double-quoted literal is not an atom", fail) :-
+    greeting(G),
+    atom(G).  % nv
 
 test("single quotes are an atom in either mode") :-
     tag(T),
-    atom(T),
-    \+ string(T).  % nv
+    atom(T).  % nv
 
-test("the two kinds do not unify") :-
+test("single quotes are not a string", fail) :-
+    tag(T),
+    string(T).  % nv
+
+test("the two kinds do not unify", fail) :-
     greeting(G2), tag(T2),
-    \+ G2 = T2.  % nv
+    G2 = T2.  % nv
 
 test("the flag reports chars") :-
     current_prolog_flag(double_quotes, chars).  % nv

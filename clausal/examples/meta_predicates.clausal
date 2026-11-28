@@ -1,4 +1,4 @@
-% Meta-predicates: findall/3, setof/3, bagof/3 and forall/2.
+% Meta-predicates: findall/3, setof/3, bagof/3 and maplist/2.
 
 :- module(meta_predicates, [
     squares/2, positives/2, unique_members/2, all_positive/1, sum_squares/2,
@@ -37,15 +37,24 @@ unique_members(Ns, Unique) :-
 bag_positives(Ns, Pos) :-
     bagof(X, (member(X, Ns), X > 0), Pos).
 
-% -- forall/2 -----------------------------------------------------------------
+% -- maplist/2 ----------------------------------------------------------------
+
+% Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling 2026-11-28):
+% "every element satisfies P" is maplist(P, List), not forall/2.
 
 % Check every element is positive.
 all_positive(Ns) :-
-    forall(member(X, Ns), X > 0).
+    maplist(positive, Ns).
+
+positive(X) :-
+    X > 0.
 
 % Check every element of Sub1 is in Super1.
 all_members(Sub1, Super1) :-
-    forall(member(X, Sub1), member(X, Super1)).
+    maplist(member_of(Super1), Sub1).
+
+member_of(Set, X) :-
+    member(X, Set).
 
 % -- Composed -----------------------------------------------------------------
 
@@ -104,15 +113,17 @@ test("unique all same") :-
 test("bag positives") :-
     bag_positives([-1, 2, -3, 4], [2, 4]).
 
-test("bag positives fails on none") :-
-    \+ bag_positives([-1, -2], _).
+% A negative test is test(Name, fail): Clausal Prolog refuses \+/once/forall
+% from 2.0 (operator ruling 2026-11-28).
+test("bag positives fails on none", fail) :-
+    bag_positives([-1, -2], _).
 
-% forall
+% maplist
 test("all positive pass") :-
     all_positive([1, 2, 3]).
 
-test("all positive fail") :-
-    \+ all_positive([1, -2, 3]).
+test("all positive fail", fail) :-
+    all_positive([1, -2, 3]).
 
 test("all positive empty") :-
     all_positive([]).
@@ -120,8 +131,8 @@ test("all positive empty") :-
 test("all members subset") :-
     all_members([1, 2], [1, 2, 3]).
 
-test("all members not subset") :-
-    \+ all_members([1, 4], [1, 2, 3]).
+test("all members not subset", fail) :-
+    all_members([1, 4], [1, 2, 3]).
 
 test("all members empty sub") :-
     all_members([], [1, 2]).

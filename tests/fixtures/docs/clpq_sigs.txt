@@ -64,8 +64,13 @@ bounds(X, LO, HI) :-
 test_entailed(X) :-
     in_q(X, 0, 100),
     {X =< 4},
-    entailed(X =< 5),          % true: X =< 4 implies X =< 5
-    \+ entailed(X =< 3).       % false: X could be 4, which is > 3
+    entailed(X =< 5).          % true: X =< 4 implies X =< 5
+
+% entailed(X =< 3) fails: X could be 4, which is > 3
+test("X =< 4 does not entail X =< 3", fail) :-
+    in_q(X, 0, 100),
+    {X =< 4},
+    entailed(X =< 3).
 % --8<-- [end:entailed_1]
 
 % --8<-- [start:int_minimize_3]

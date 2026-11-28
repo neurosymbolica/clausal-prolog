@@ -72,8 +72,10 @@ test("bag of people") :-
     all_people(People),
     length(People, 3).
 
-test("bagof fails on empty, findall does not") :-
-    \+ bagof(X, in_(X, []), _),
+test("bagof fails on empty", fail) :-
+    bagof(X, in_(X, []), _).
+
+test("findall does not") :-
     findall(X, in_(X, []), Bag),
     Bag == [].
 ```
@@ -133,47 +135,75 @@ test("setof unique") :-
     Xs == [1, 2, 3].
 
 % setof fails if no solutions; findall always succeeds (returns []):
-test("setof empty fails") :-
-    \+ setof(X, (in_(X, []), X > 0), _).
+test("setof empty fails", fail) :-
+    setof(X, (in_(X, []), X > 0), _).
 
 test("findall empty ok") :-
     findall(X, (in_(X, []), X > 0), Bag),
     Bag == [].
 ```
 
-### forall/2
+### forall/2 — refused from 2.0
 
-`forall(Condition, Action)` — succeeds if for every solution of Condition, Action also succeeds. equivalent to `\+ (Condition, \+ Action)`. Like `once/1` and `\+`, it is a transition construct: **supported but discouraged**, because it is negation as failure underneath and so not monotone. It works, and is being phased out.
+`forall(Condition, Action)` — in ISO, true if for every solution of Condition,
+Action also succeeds: `\+ (Condition, \+ Action)`, negation as failure, and so
+not monotone. From release 2.0 Clausal Prolog refuses it, as it refuses `\+`/1
+and `once/1` (operator ruling 2026-11-28): a `.clausal` module that writes one
+does not load, and a goal built and called at run time raises
+`error(existence_error(procedure, forall/2), _)`. All three stay available in
+a `.pl` (full ISO) module, and the [seam](syntax.md) keeps `not`.
+
+When the condition walks a list, say the same thing with `maplist/2`; when it
+enumerates something else, collect the cases with `findall/3` first and then
+`maplist/2` over them:
 
 ```clausal
+positive(X) :-
+    X > 0.
+
 all_positive(Xs) :-
-    forall(in_(X, Xs), X > 0).
+    maplist(positive, Xs).
 
 test("all positive") :-
-    all_positive([1, 2, 3]),
-    \+ all_positive([1, -2]).
+    all_positive([1, 2, 3]).
+
+test("not all positive", fail) :-
+    all_positive([1, -2]).
 ```
 
-#### forall Patterns
+#### Replacing forall: patterns
 
 **Validate all elements**:
 
 ```clausal
+in_range(Lo, Hi, X) :-
+    X >= Lo,
+    X =< Hi.
+
 all_in_range(Xs, Lo, Hi) :-
-    forall(in_(X, Xs), (X >= Lo, X =< Hi)).
+    maplist(in_range(Lo, Hi), Xs).
 
 test("in range") :-
-    all_in_range([1, 5, 3], 1, 5),
-    \+ all_in_range([1, 6], 1, 5).
+    all_in_range([1, 5, 3], 1, 5).
+
+test("out of range", fail) :-
+    all_in_range([1, 6], 1, 5).
 ```
 
-**Check a property across a collection**:
+**Check a property across a collection** (the cases come from `findall/3`):
 
 ```clausal
 % dif — see Constraints (constraints.md)
 all_connected(Nodes, Graph) :-
-    forall((in_(A, Nodes), in_(B, Nodes), dif(A, B)),
-           reachable(A, B, Graph)).
+    findall(A-B, (in_(A, Nodes), in_(B, Nodes), dif(A, B)), Pairs),
+    maplist(connected(Graph), Pairs).
+
+connected(Graph, A-B) :-
+    reachable(A, B, Graph).
+
+% Tabled: nothing commits to the first path, and a graph with a cycle has
+% infinitely many, so the table is what makes reachable/3 terminate.
+:- table(reachable/3).
 
 reachable(A, B, Graph) :-
     in_(A-B, Graph).
@@ -182,21 +212,25 @@ reachable(A, B, Graph) :-
     reachable(C, B, Graph).
 
 test("connected") :-
-    all_connected([a, b], [a-b, b-a]),
-    \+ all_connected([a, b], [a-b]).
+    all_connected([a, b], [a-b, b-a]).
+
+test("not connected", fail) :-
+    all_connected([a, b], [a-b]).
 ```
 
 **Guard before processing**:
 
 ```clausal
 safe_sum(Xs, Total) :-
-    forall(in_(X, Xs), number(X)),
+    maplist(number, Xs),
     sum_list(Xs, Total).
 
 test("safe sum") :-
     safe_sum([1, 2, 3], Total),
-    Total == 6,
-    \+ safe_sum([1, a], _).
+    Total == 6.
+
+test("safe sum refuses a non-number", fail) :-
+    safe_sum([1, a], _).
 ```
 
 ---
@@ -256,8 +290,10 @@ all_numbers(Xs) :-
 
 test("maplist/2") :-
     all_positive([1, 2]),
-    \+ all_positive([1, 0]),
     all_numbers([1, 2.5]).
+
+test("maplist/2 fails on a non-positive", fail) :-
+    all_positive([1, 0]).
 ```
 
 ### maplist/3
@@ -430,8 +466,10 @@ test("max_by and min_by") :-
     max_by(\X^K^(K is abs(X)), [3, -5, 2], Max),
     Max == -5,
     min_by(\X^K^(K is abs(X)), [3, -5, 2], Min),
-    Min == 2,
-    \+ max_by(\X^K^(K is abs(X)), [], _).
+    Min == 2.
+
+test("max_by fails on an empty list", fail) :-
+    max_by(\X^K^(K is abs(X)), [], _).
 ```
 
 ### filter_map/3

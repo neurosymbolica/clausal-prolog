@@ -72,11 +72,14 @@ test("a set variable reads back as a string") :-
 configure_env :-
     set_environment_variable("MY_APP_MODE", "production").
 
-test("set, read back, unset") :-
+test("set and read back") :-
     configure_env,
-    environment_variable("MY_APP_MODE", "production"),
+    environment_variable("MY_APP_MODE", "production").
+
+test("unset removes it", fail) :-
+    configure_env,
     unset_environment_variable("MY_APP_MODE"),
-    \+ environment_variable("MY_APP_MODE", _).
+    environment_variable("MY_APP_MODE", _).
 ```
 
 ### unset_environment_variable/1

@@ -7,6 +7,22 @@ surface described in [docs/public-api.md](docs/public-api.md).
 
 ## Unreleased
 
+Release 2.0 (operator ruling D462, 2026-11-28): a major release, because a
+`.clausal` file that loaded under 1.x may now be refused.
+
+### Changed
+
+- **Clausal Prolog refuses `\+`/1, `once/1` and `forall/2`** (operator
+  ruling 2026-11-28). Clausal Prolog was already cut-free (`!`, `->`, `*->`);
+  negation as failure and committed choice now go too. A `.clausal` module
+  that uses one of them in a clause body is refused at load time, naming
+  `file:line`, like `!`. A goal built and called at run time from a
+  `.clausal` module (`call/N`, the goal of `findall/3`, `-g`) raises
+  `error(existence_error(procedure, Name/Arity), _)`, the error `->` gets.
+  Write `dif/2`, `if_/3` or a deterministic predicate instead. `.pl` modules
+  (full ISO) keep all three, as do the seam's `not goal` and the Python API
+  (`clausal.once`, ...).
+
 ## 1.5.0 (2026-11-25)
 
 A minor release by operator ruling (D424, 2026-11-25): `#name` constant

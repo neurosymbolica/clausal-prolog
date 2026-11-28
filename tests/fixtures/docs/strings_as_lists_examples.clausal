@@ -103,8 +103,8 @@ test("is_chars list") :-
 test("is_list string succeeds") :-
     is_list("hello").
 
-test("is_str list fails") :-
-    \+ is_str([1, 2, 3]).
+test("is_str list fails", fail) :-
+    is_str([1, 2, 3]).
 
 % is_str/1 answers for the TERM: a proper list of char atoms IS the string
 % it is equal to, and [] is "".  is_chars/1 is the wider union test, so it

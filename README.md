@@ -211,10 +211,13 @@ enforced when the file loads:
 - **Cut-free.** `!` and `->` are refused, and `*->` is not an operator.
   Use `dif/2`, `if_/3` (its condition must be a reifiable `_t` closure such
   as `memberd_t(X, Xs)` or `X = Y`), constraints or first-argument indexing,
-  or write the predicate so it is deterministic. `once/1`, `\+` and
-  `forall/2` are still supported, but as transition constructs: they commit
-  to a first solution or test by failure, which gives up monotonicity, and
-  they are being phased out. Prefer the forms above.
+  or write the predicate so it is deterministic.
+- **No negation as failure or committed choice** (from 2.0). `\+`,
+  `once/1` and `forall/2` commit to a first solution or test by failure,
+  which gives up monotonicity, so they are refused too: at load time in a
+  clause body, and at run time with `existence_error(procedure, Name/Arity)`
+  when a `.clausal` module builds and calls one. Use the forms above. A `.pl`
+  module keeps them, with ISO semantics.
 - **Modules close.** By default a `.clausal` module file that does not end
   with `:- end_module(Name).` is refused at load time. The `require_end_module`
   flag is the opt-out: `:- set_prolog_flag(require_end_module, false).` in

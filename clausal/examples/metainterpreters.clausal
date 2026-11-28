@@ -105,10 +105,27 @@ solve_limit([Goal|Goals], Program, Max) :-
 % Tries increasing depth limits until a proof is found.
 % This is a complete search strategy: it will find a solution if one exists,
 % even for programs where naive DFS would loop.
+%
+% It stops at the shallowest depth that has a proof and answers with the
+% proofs found there, so it terminates even on a cyclic program.  (Triska's
+% version deepens forever and is called under once/1; Clausal Prolog refuses
+% \+/once/forall from 2.0, operator ruling 2026-11-28.)
 
 solve_iterative_deepening(Goals, Program) :-
-    between(0, 1000, Depth),
-    solve_limit(Goals, Program, Depth).
+    deepen(Goals, Program, 0).
+
+deepen(Goals, Program, Depth) :-
+    Depth =< 1000,
+    findall(Goals, solve_limit(Goals, Program, Depth), Answers),
+    deepen_answers(Answers, Goals, Program, Depth).
+
+% No proof at this depth: try one deeper.  Otherwise answer with each proof.
+deepen_answers([], Goals, Program, Depth) :-
+    Depth1 #= Depth + 1,
+    deepen(Goals, Program, Depth1).
+
+deepen_answers([Answer|Answers], Goals, _, _) :-
+    member(Goals, [Answer|Answers]).
 
 % -- 5. Proof Tree Meta-Interpreter -------------------------------------------
 %
@@ -155,9 +172,11 @@ test("solve path(a,d) transitive") :-
     graph_program(P),
     solve([path(a, d)], P).
 
-test("solve no path(c,a)") :-
+% A negative test is test(Name, fail): Clausal Prolog refuses \+/once/forall
+% from 2.0 (operator ruling 2026-11-28).
+test("solve no path(c,a)", fail) :-
     graph_program(P),
-    \+ solve([path(c, a)], P).
+    solve([path(c, a)], P).
 
 % Inference counting
 test("count natnum(0) = 1 step") :-
@@ -185,40 +204,39 @@ test("count path(a,c) = 4 steps") :-
     solve_count([path(a, c)], P, 4).
 
 % Depth-limited MI
-test("limit natnum(s(0)) depth 1 fails") :-
+test("limit natnum(s(0)) depth 1 fails", fail) :-
     natnum_program(P),
-    \+ solve_limit([natnum(succ(0))], P, 1).
+    solve_limit([natnum(succ(0))], P, 1).
 
 test("limit natnum(s(0)) depth 2 succeeds") :-
     natnum_program(P),
     solve_limit([natnum(succ(0))], P, 2).
 
-test("limit natnum(s(s(0))) depth 2 fails") :-
+test("limit natnum(s(s(0))) depth 2 fails", fail) :-
     natnum_program(P),
-    \+ solve_limit([natnum(succ(succ(0)))], P, 2).
+    solve_limit([natnum(succ(succ(0)))], P, 2).
 
 test("limit natnum(s(s(0))) depth 3 succeeds") :-
     natnum_program(P),
     solve_limit([natnum(succ(succ(0)))], P, 3).
 
-test("limit path(a,c) depth 3 fails") :-
+test("limit path(a,c) depth 3 fails", fail) :-
     graph_program(P),
-    \+ solve_limit([path(a, c)], P, 3).
+    solve_limit([path(a, c)], P, 3).
 
 test("limit path(a,c) depth 4 succeeds") :-
     graph_program(P),
     solve_limit([path(a, c)], P, 4).
 
-% Iterative deepening: completes where naive DFS would loop.  It finds the
-% shallowest proof first, then keeps deepening (to depth 1000) for more, so
-% the tests ask for one proof with once/1.
+% Iterative deepening: completes where naive DFS would loop.  It answers at
+% the shallowest depth that has a proof, so the search ends there.
 test("iterative deepening on cyclic graph") :-
     cyclic_program(P),
-    once(solve_iterative_deepening([path(a, b)], P)).
+    solve_iterative_deepening([path(a, b)], P).
 
 test("iterative deepening path(a,c) acyclic") :-
     graph_program(P),
-    once(solve_iterative_deepening([path(a, c)], P)).
+    solve_iterative_deepening([path(a, c)], P).
 
 % Proof tree MI
 test("tree natnum(0)") :-

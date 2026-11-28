@@ -2,9 +2,9 @@
  "_comment": "transition-construct census baseline (D13: allowed-existing, no-new). Regenerate with `python -m clausal.tools.transition_census --update`.",
  "totals": {
   "seam": {
-   "\\+/1": 370,
-   "once/1": 22,
-   "forall/2": 20,
+   "\\+/1": 343,
+   "once/1": 21,
+   "forall/2": 19,
    "memberchk/2": 1,
    "findall/3_empty": 3,
    "make_quantity/3": 1
@@ -58,7 +58,7 @@
    "unreadable": 25
   },
   "clausal/tools/toklex/specs/iso.toklex.pl": {
-   "unreadable": 26
+   "unreadable": 24
   },
   "tests/clausal_modules/higher_order.seam": {
    "\\+/1": 1
@@ -139,38 +139,29 @@
   "tests/fixtures/dict_set_patterns.seam": {
    "\\+/1": 11
   },
-  "tests/fixtures/docs/builtins_sig_tests.seam": {
-   "\\+/1": 6,
-   "once/1": 1,
-   "forall/2": 1
-  },
   "tests/fixtures/docs/bytes_as_lists_examples.seam": {
    "\\+/1": 6
   },
-  "tests/fixtures/docs/coroutining_examples.seam": {
-   "\\+/1": 2,
-   "unreadable": 1
-  },
-  "tests/fixtures/docs/database_ops_examples.seam": {
-   "\\+/1": 3
-  },
   "tests/fixtures/docs/dicts_sets_sig_tests.seam": {
-   "\\+/1": 1
-  },
-  "tests/fixtures/docs/directives_sig_tests.seam": {
-   "\\+/1": 3
-  },
-  "tests/fixtures/docs/lists_examples.seam": {
-   "\\+/1": 1
-  },
-  "tests/fixtures/docs/strings_as_lists_examples.seam": {
    "\\+/1": 1
   },
   "tests/fixtures/docs/syntax_sig_tests.seam": {
    "\\+/1": 5
   },
-  "tests/fixtures/docs/type_checking_sig_tests.seam": {
-   "\\+/1": 17
+  "tests/fixtures/docs/tabling_example_asymmetric_game.seam": {
+   "\\+/1": 1
+  },
+  "tests/fixtures/docs/tabling_example_symmetric_game.seam": {
+   "\\+/1": 1
+  },
+  "tests/fixtures/docs/wfs_example_asym.seam": {
+   "\\+/1": 1
+  },
+  "tests/fixtures/docs/wfs_example_cycle.seam": {
+   "\\+/1": 1
+  },
+  "tests/fixtures/docs/wfs_example_mutual.seam": {
+   "\\+/1": 2
   },
   "tests/fixtures/edcg_counter.seam": {
    "unreadable": 1

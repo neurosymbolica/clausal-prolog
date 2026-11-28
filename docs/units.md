@@ -303,13 +303,17 @@ metre_bad(F) :-
     F = constant(nine_m).
 
 test("constrain then bind") :-
-    newton_ok(_),
-    \+ metre_bad(_).
+    newton_ok(_).
+
+test("constrain then bind the wrong units", fail) :-
+    metre_bad(_).
 
 test("check a bound quantity") :-
-    V is constant(nine_m) / 2,
-    \+ is_velocity(V),
     is_force(constant(weight)).
+
+test("a length is not a velocity", fail) :-
+    V is constant(nine_m) / 2,
+    is_velocity(V).
 ```
 
 In the seam (seam syntax):
@@ -381,8 +385,12 @@ test("exact division") :-
     X is constant(seven_m) / 2,
     strip_units(X, V),
     Half is 7 rdiv 2,
-    V == Half,
-    \+ float(V).
+    V == Half.
+
+test("exact division gives no float", fail) :-
+    X is constant(seven_m) / 2,
+    strip_units(X, V),
+    float(V).
 
 test("exponents add") :-
     X is constant(seven_m) * constant(seven_m),
@@ -398,8 +406,10 @@ test("a mismatch is an ISO error") :-
 
 test("a zero divisor") :-
     catch(_ is constant(seven_m) / 0, error(E, _), true),
-    E == evaluation_error(zero_divisor),
-    \+ _ #= constant(seven_m) / 0.
+    E == evaluation_error(zero_divisor).
+
+test("a zero divisor fails inside a constraint", fail) :-
+    _ #= constant(seven_m) / 0.
 ```
 
 ---

@@ -191,8 +191,8 @@ test("older than") :-
     findall(NAME, older_than(25, NAME), NAMES),
     NAMES == ["alice"].
 
-test("no rows fails") :-
-    \+ older_than(99, _).
+test("no rows fails", fail) :-
+    older_than(99, _).
 ```
 
 ### `exec/2`

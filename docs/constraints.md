@@ -210,11 +210,11 @@ test("exact") :-
     exact(X),
     X == 3.
 
-test("no half") :-
-    \+ no_half(_).
+test("no half", fail) :-
+    no_half(_).
 
-test("zero divisor fails") :-
-    \+ no_value(_).
+test("zero divisor fails", fail) :-
+    no_value(_).
 
 test("quotients") :-
     findall(X-Y, quotients(X, Y), PAIRS),

@@ -157,7 +157,7 @@ Iterative deepening combines the completeness of breadth-first search with the s
 --8<-- "tests/fixtures/docs/metainterpreters_examples.clausal:solve_iterative_deepening"
 ```
 
-`between` generates 0, 1, 2, … in order. For each candidate depth, `solve_limit` either finds a proof or fails. On failure, backtracking increments the depth and tries again. The first depth at which a proof exists is found, and the proof is returned. On backtracking the same proof is found again at every larger limit, so take the first with `once/1` when one answer is all you need.
+`deepen` tries the depths 0, 1, 2, … in order. At each depth, `findall` collects the proofs `solve_limit` finds within that limit. None: it tries one deeper. Some: it answers with each of them and stops deepening, so the search ends at the shallowest depth that has a proof. (Triska's version deepens forever with `between/3` and is called under `once/1`; Clausal Prolog refuses `once/1` from 2.0, so this one stops by itself.)
 
 **The key advantage** is completeness on programs where naive DFS would loop. Consider a cyclic graph where the only successful path clause is listed *after* the recursive one:
 

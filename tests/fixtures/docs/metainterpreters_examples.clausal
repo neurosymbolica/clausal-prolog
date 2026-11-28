@@ -63,9 +63,9 @@ test("solve path(a,c) transitive") :-
     solve([path(a, c)], P).
 
 % And none from c back to a.
-test("solve no path(c,a)") :-
+test("solve no path(c,a)", fail) :-
     graph_program(P),
-    \+ solve([path(c, a)], P).
+    solve([path(c, a)], P).
 % --8<-- [end:solve_queries]
 
 test("solve natnum(0)") :-
@@ -137,26 +137,26 @@ solve_limit([GOAL|GOALS], PROGRAM, MAX) :-
 % --8<-- [end:solve_limit]
 
 % --8<-- [start:solve_limit_tests]
-test("limit natnum(s(0)) depth 1 fails") :-
+test("limit natnum(s(0)) depth 1 fails", fail) :-
     natnum_program(P),
-    \+ solve_limit([natnum(succ(0))], P, 1).    % needs 2 steps
+    solve_limit([natnum(succ(0))], P, 1).    % needs 2 steps
 
 test("limit natnum(s(0)) depth 2 succeeds") :-
     natnum_program(P),
     solve_limit([natnum(succ(0))], P, 2).
 
-test("limit path(a,c) depth 3 fails") :-
+test("limit path(a,c) depth 3 fails", fail) :-
     graph_program(P),
-    \+ solve_limit([path(a, c)], P, 3).         % needs 4 steps
+    solve_limit([path(a, c)], P, 3).         % needs 4 steps
 
 test("limit path(a,c) depth 4 succeeds") :-
     graph_program(P),
     solve_limit([path(a, c)], P, 4).
 % --8<-- [end:solve_limit_tests]
 
-test("limit natnum(s(s(0))) depth 2 fails") :-
+test("limit natnum(s(s(0))) depth 2 fails", fail) :-
     natnum_program(P),
-    \+ solve_limit([natnum(succ(succ(0)))], P, 2).
+    solve_limit([natnum(succ(succ(0)))], P, 2).
 
 test("limit natnum(s(s(0))) depth 3 succeeds") :-
     natnum_program(P),
@@ -166,21 +166,32 @@ test("limit natnum(s(s(0))) depth 3 succeeds") :-
 
 % --8<-- [start:solve_iterative_deepening]
 solve_iterative_deepening(GOALS, PROGRAM) :-
-    between(0, 1000, DEPTH),
-    solve_limit(GOALS, PROGRAM, DEPTH).
+    deepen(GOALS, PROGRAM, 0).
+
+deepen(GOALS, PROGRAM, DEPTH) :-
+    DEPTH #=< 1000,
+    findall(GOALS, solve_limit(GOALS, PROGRAM, DEPTH), ANSWERS),
+    deepen_answers(ANSWERS, GOALS, PROGRAM, DEPTH).
+
+% No proof within this depth: try one deeper.  Otherwise answer with each.
+deepen_answers([], GOALS, PROGRAM, DEPTH) :-
+    DEPTH1 #= DEPTH + 1,
+    deepen(GOALS, PROGRAM, DEPTH1).
+deepen_answers([ANSWER|ANSWERS], GOALS, _PROGRAM_UNUSED, _DEPTH_UNUSED) :-
+    member(GOALS, [ANSWER|ANSWERS]).
 % --8<-- [end:solve_iterative_deepening]
 
 % --8<-- [start:iterative_deepening_tests]
-% A test collects every solution, and the proof is found again at each
-% larger limit, so once/1 keeps the first.
+% The search stops at the shallowest depth that has a proof, so it ends
+% even on the cyclic program.
 test("iterative deepening on cyclic graph") :-
     cyclic_program(P),
-    once(solve_iterative_deepening([path(a, b)], P)).
+    solve_iterative_deepening([path(a, b)], P).
 % --8<-- [end:iterative_deepening_tests]
 
 test("iterative deepening path(a,c) acyclic") :-
     graph_program(P),
-    once(solve_iterative_deepening([path(a, c)], P)).
+    solve_iterative_deepening([path(a, c)], P).
 
 % ── 5. Proof trees ───────────────────────────────────────────────────────
 

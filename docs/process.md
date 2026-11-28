@@ -53,9 +53,11 @@ of characters: the [Example](#example) builds a command with `append/3`.
 run_tests :-
     shell("python -m pytest -x").
 
-test("exit 0 succeeds, nonzero fails") :-
-    shell("true"),
-    \+ shell("false").
+test("exit 0 succeeds") :-
+    shell("true").
+
+test("nonzero fails", fail) :-
+    shell("false").
 ```
 
 ### shell/2

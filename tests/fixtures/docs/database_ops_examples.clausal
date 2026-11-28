@@ -45,9 +45,8 @@ item(c).
 
 test("retract") :-
     retract(item(b)),
-    \+ item(b),
-    item(a),
-    item(c).
+    findall(I, item(I), ITEMS),
+    ITEMS == [a, c].
 % --8<-- [end:retract_example]
 
 % --8<-- [start:retract_pattern]
@@ -59,7 +58,8 @@ pair(z, 3).
 
 test("retract by pattern") :-
     retract(pair(y, _)),
-    \+ pair(y, 2).
+    findall(K-V, pair(K, V), PAIRS),
+    PAIRS == [x-1, z-3].
 % --8<-- [end:retract_pattern]
 
 % --8<-- [start:abolish_table_example]
@@ -90,10 +90,13 @@ test("a static predicate refuses it") :-
 :- use_module(library(clpz)).
 :- dynamic(fib_cache/2).
 
+% Look in the cache once: a hit answers from it, a miss computes and stores.
 fib(N, F) :-
-    fib_cache(N, F).
-fib(N, F) :-
-    \+ fib_cache(N, _),
+    findall(F0, fib_cache(N, F0), CACHED),
+    fib_cached(CACHED, N, F).
+
+fib_cached([F], _, F).
+fib_cached([], N, F) :-
     fib_compute(N, F),
     assertz(fib_cache(N, F)).
 

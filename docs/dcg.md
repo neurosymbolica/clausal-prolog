@@ -93,8 +93,10 @@ in_range(D) -->
 
 test("one block, two goals") :-
     phrase(digit(D), [7]),
-    D == 7,
-    \+ phrase(digit(_), [12]).
+    D == 7.
+
+test("12 is not a digit", fail) :-
+    phrase(digit(_), [12]).
 
 test("a goal-only body consumes nothing") :-
     phrase(in_range(3), [], []).
@@ -127,7 +129,7 @@ verb_phrase -->
 
 A grammar body cannot negate a terminal directly: `\+` in a grammar body is
 refused at load time, as Scryer refuses it (ISO leaves it implementation
-defined). Consume the token and constrain it instead, here with
+defined), and from 2.0 Clausal Prolog refuses `\+` in any body. Consume the token and constrain it instead, here with
 [`dif/2`](constraints.md):
 
 ```clausal
@@ -135,8 +137,10 @@ not_a -->
     [X], {dif(X, a)}.
 
 test("not a") :-
-    phrase(not_a, [b]),
-    \+ phrase(not_a, [a]).
+    phrase(not_a, [b]).
+
+test("a is refused", fail) :-
+    phrase(not_a, [a]).
 ```
 
 This matches any single token that is not `a`. (The seam can also write it with a negated

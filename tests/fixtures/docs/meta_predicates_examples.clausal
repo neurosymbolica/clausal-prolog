@@ -13,9 +13,10 @@ double_positives(Xs, Rs) :-
 squares(Ns, Sqs) :-
     findall(Sq, (in_(X, Ns), Sq #= X * X), Sqs).
 
-% forall with inline condition and action
+% findall with an inline goal: no element is zero or below (Clausal
+% Prolog refuses forall/2 from 2.0, operator ruling 2026-11-28)
 all_positive(Ns) :-
-    forall(in_(X, Ns), X > 0).
+    findall(X, (in_(X, Ns), X =< 0), []).
 % --8<-- [end:meta_with_inline]
 
 % --8<-- [start:higher_order_with_lambda]
@@ -38,8 +39,10 @@ test("squares") :-
     Sqs == [1, 4, 9].
 
 test("all_positive") :-
-    all_positive([1, 2]),
-    \+ all_positive([1, 0]).
+    all_positive([1, 2]).
+
+test("all_positive refuses a zero", fail) :-
+    all_positive([1, 0]).
 
 test("positives") :-
     positives([1, -2, 3], Ps),

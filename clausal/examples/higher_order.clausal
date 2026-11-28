@@ -87,8 +87,10 @@ test("negate empty") :-
 test("all positive pass") :-
     all_positive([1, 2, 3]).
 
-test("all positive fail") :-
-    \+ all_positive([1, -2, 3]).
+% A negative test is test(Name, fail): Clausal Prolog refuses \+/once/forall
+% from 2.0 (operator ruling 2026-11-28).
+test("all positive fail", fail) :-
+    all_positive([1, -2, 3]).
 
 test("all positive empty") :-
     all_positive([]).

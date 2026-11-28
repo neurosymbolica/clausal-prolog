@@ -60,15 +60,15 @@ test("dicts unify key by key") :-
     X == 1,
     Y == 2.
 
-test("different key sets do not unify") :-
+test("different key sets do not unify", fail) :-
     dict_pairs(D, [a-1]),
     dict_pairs(E, [b-1]),
-    \+ D = E.
+    D = E.
 
-test("a value mismatch does not unify") :-
+test("a value mismatch does not unify", fail) :-
     dict_pairs(D, [a-1]),
     dict_pairs(E, [a-2]),
-    \+ D = E.
+    D = E.
 ```
 
 In the seam, with literals:
@@ -227,9 +227,12 @@ test("strict and soft reads of an absent key") :-
     dict_pairs(P, [role-admin]),
     catch(get_strict(P, city, _), error(existence_error(dict_key, K), _), true),
     K == city,
-    \+ get(P, city, _),
     tri_get(P, city, U),
     U == undefined.
+
+test("a soft read of an absent key fails", fail) :-
+    dict_pairs(P, [role-admin]),
+    get(P, city, _).
 ```
 
 Choosing a read: the strict subscript (or `get_strict/3`) is for keys the clause is entitled to
@@ -259,12 +262,18 @@ config(D) :-
 labels(D) :-
     dict_pairs(D, ["k"-1]).     % string key -- a DIFFERENT dict
 
-test("atom and string keys are distinct") :-
+test("the atom key reads") :-
     config(D),
-    \+ labels(D),
     get(D, k, V),
-    V == 1,
-    \+ get(D, "k", _).
+    V == 1.
+
+test("atom and string keys are distinct", fail) :-
+    config(D),
+    labels(D).
+
+test("the string key is absent", fail) :-
+    config(D),
+    get(D, "k", _).
 ```
 
 A `"k"` key is a string (under a module's temporary
@@ -305,10 +314,10 @@ test("sets unify by elements") :-
     set_list(B, [3, 1, 2]),
     A = B.
 
-test("different elements do not unify") :-
+test("different elements do not unify", fail) :-
     set_list(A, [1, 2]),
     set_list(B, [1, 2, 3]),
-    \+ A = B.
+    A = B.
 ```
 
 In the seam, with literals:
@@ -465,9 +474,9 @@ test("dict_remove") :-
     dict_remove(b, D, NEW),
     dict_pairs(NEW, [a-1, c-3]).
 
-test("dict_remove of an absent key fails") :-
+test("dict_remove of an absent key fails", fail) :-
     dict_pairs(D, [a-1]),
-    \+ dict_remove(b, D, _).
+    dict_remove(b, D, _).
 ```
 
 ### `dict_merge/3`
@@ -522,15 +531,15 @@ test("sub_dict ignores extra keys") :-
     dict_pairs(D, [name-"Bob", role-admin, dept-eng]),
     sub_dict(P, D).
 
-test("sub_dict fails on a value mismatch") :-
+test("sub_dict fails on a value mismatch", fail) :-
     dict_pairs(P, [role-admin]),
     dict_pairs(D, [name-"Alice", role-user]),
-    \+ sub_dict(P, D).
+    sub_dict(P, D).
 
-test("sub_dict fails on an absent key") :-
+test("sub_dict fails on an absent key", fail) :-
     dict_pairs(P, [z-1]),
     dict_pairs(D, [x-1, y-2]),
-    \+ sub_dict(P, D).
+    sub_dict(P, D).
 ```
 
 ---

@@ -154,12 +154,13 @@ test("the unit's rule") :-
 ```
 
 The clause is lowered by the same front end, under the same directives, as
-a clause written at the end of the file: `,`, `;` and `\+` are control
-constructs, a variable goal is `call(G)`, `true` alone makes the clause a
+a clause written at the end of the file: `,` and `;` are control
+constructs (and `\+` in a `.pl` module), a variable goal is `call(G)`, `true` alone makes the clause a
 fact, a goal imported with `use_module/2` calls the import, and
 `library(reif)`'s `if_/3` and `library(clpq)`'s `{}/1` work as they do
 written. What the front end refuses in a written clause -- `!`, `->`,
-`*->`, a number, string or list as a goal, a `$`-prefixed name -- it
+`*->`, and from 2.0 `\+`, `once/1` and `forall/2` in a `.clausal` file, a
+number, string or list as a goal, a `$`-prefixed name -- it
 refuses at load here too, with the same message.
 
 In the seam the rule is `(H <- B)`, and its body follows the seam's body

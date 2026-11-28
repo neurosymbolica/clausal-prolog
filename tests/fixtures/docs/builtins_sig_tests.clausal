@@ -10,11 +10,17 @@
 
 % ── Control Flow ─────────────────────────────────────────────────────────────
 
-test("once exists") :-
-    once(1 =:= 1).
+% Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+% 2026-11-28): a goal built at run time gets an existence error.
+test("once/1 is refused") :-
+    G = once(true),
+    catch(call(G), error(existence_error(procedure, once/1), _), E = refused),
+    E == refused.
 
-test("\\+ exists") :-
-    \+ 1 =:= 2.
+test("\\+ is refused") :-
+    G = (\+ true),
+    catch(call(G), error(existence_error(procedure, (\+)/1), _), E = refused),
+    E == refused.
 
 test("if_ exists") :-
     if_(1 = 1, true, fail).
@@ -23,7 +29,7 @@ test("catch/3 exists") :-
     catch(true, _, true).
 
 test("repeat exists") :-
-    findall(x, (between(1, 3, _), once(repeat)), [x, x, x]).
+    catch((repeat, throw(stop)), stop, true).
 
 % ── Coroutining ──────────────────────────────────────────────────────────────
 
@@ -41,8 +47,10 @@ test("bagof exists") :-
     bagof(X, in_(X, [1, 2]), BAG),
     BAG == [1, 2].
 
-test("forall exists") :-
-    forall(in_(X, [1, 2, 3]), number(X)).
+test("forall/2 is refused") :-
+    G = forall(true, true),
+    catch(call(G), error(existence_error(procedure, forall/2), _), E = refused),
+    E == refused.
 
 test("count_all exists") :-
     count_all(in_(_, [1, 2, 3]), N),
@@ -165,22 +173,28 @@ test("var exists") :-
 test("nonvar exists") :-
     nonvar(42).
 
-test("atom exists") :-
-    \+ atom(42).
+test("atom/1 refuses a number", fail) :-
+    atom(42).
 
 test("is_str exists") :-
     is_str("hello").
 
 test("string/1 is the same test as is_str/1") :-
     string("hello"),
-    is_str("hello"),
-    \+ string(42).
+    is_str("hello").
+
+test("string/1 refuses a number", fail) :-
+    string(42).
 
 test("atomic/1 takes atoms and numbers, not strings") :-
     atomic(hello),
-    atomic(42),
-    \+ atomic("hello"),
-    \+ atomic(pair_probe(1, 2)).
+    atomic(42).
+
+test("atomic/1 refuses a string", fail) :-
+    atomic("hello").
+
+test("atomic/1 refuses a compound", fail) :-
+    atomic(pair_probe(1, 2)).
 
 test("number exists") :-
     number(42).
@@ -191,8 +205,8 @@ test("integer exists") :-
 test("float_ exists") :-
     float_(3.14).
 
-test("compound exists") :-
-    \+ compound(42).
+test("compound/1 refuses a number", fail) :-
+    compound(42).
 
 test("is_list exists") :-
     is_list([1, 2, 3]).

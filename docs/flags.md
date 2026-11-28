@@ -124,8 +124,8 @@ test("unknown = fail makes a missing procedure fail") :-
     set_prolog_flag(unknown, error),
     L == [].
 
-test("no max_integer") :-
-    \+ current_prolog_flag(max_integer, _M).
+test("no max_integer", fail) :-
+    current_prolog_flag(max_integer, _M).
 
 test("enumerate") :-
     findall(F, current_prolog_flag(F, _V), FLAGS),

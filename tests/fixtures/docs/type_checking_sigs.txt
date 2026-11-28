@@ -2,8 +2,8 @@
 
 --8<-- [start:atom_vs_string]
 atom(bar),          string("bar")        % both true
-\+ atom("bar"),     \+ string(bar)       % neither kind is the other
-atomic(bar),        \+ atomic("bar")     % a string is a list, not atomic
+atom("bar") fails,  string(bar) fails    % neither kind is the other
+atomic(bar),        atomic("bar") fails  % a string is a list, not atomic
 compound("bar"),    atom("")             % ISO: a list is '.'/2; [] is an atom
 is_list("bar"),     is_chars("bar")      % ... so every list test accepts it
 "" == [],           string("")           % the empty string IS the empty list

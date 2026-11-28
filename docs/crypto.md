@@ -35,8 +35,11 @@ test("integrity") :-
 
 test("sign and verify") :-
     sign_message("k", "hello", Sig),
-    verify_message("k", "hello", Sig),
-    \+ verify_message("k", "goodbye", Sig).
+    verify_message("k", "hello", Sig).
+
+test("a signature does not verify another message", fail) :-
+    sign_message("k", "hello", Sig),
+    verify_message("k", "goodbye", Sig).
 ```
 
 ---

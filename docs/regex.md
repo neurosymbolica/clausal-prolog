@@ -76,11 +76,11 @@ too.
 test("match digits") :-
     match("\\d+", "123").
 
-test("match fails") :-
-    \+ match("\\d+", "abc").
+test("match fails", fail) :-
+    match("\\d+", "abc").
 
-test("match anchored") :-
-    \+ match("\\d+$", "123abc").
+test("match anchored", fail) :-
+    match("\\d+$", "123abc").
 ```
 
 ### match/3 — Group Extraction
@@ -148,8 +148,8 @@ Like match but unanchored — finds the pattern anywhere in the string:
 test("search found") :-
     search("\\d+", "abc123def").
 
-test("search not found") :-
-    \+ search("\\d+", "abcdef").
+test("search not found", fail) :-
+    search("\\d+", "abcdef").
 
 test("search groups") :-
     search("(?P<key>\\w+)=(?P<val>\\w+)", "foo bar=baz", G),
@@ -350,7 +350,7 @@ test("both read the same groups") :-
     Y1 == "2026".
 ```
 
-The `.clausal` singleton lint knows this (the seam lint does not see groups, qualified or not): a variable named by a group of a literal `match/2` or `search/2` pattern is not reported as a singleton. Auto-binding applies to the goals of the clause body, not inside a meta-call argument: in `once(match(...))`, `catch(match(...), _, true)` or `forall(match(...), true)` a group binds nothing (and the lint still reports its variable).
+The `.clausal` singleton lint knows this (the seam lint does not see groups, qualified or not): a variable named by a group of a literal `match/2` or `search/2` pattern is not reported as a singleton. Auto-binding applies to the goals of the clause body, not inside a meta-call argument: in `call(match(...))` or `catch(match(...), _, true)` a group binds nothing (and the lint still reports its variable).
 
 You never see the expanded form — just use the variable names in your pattern.
 
@@ -380,8 +380,8 @@ test("parse log info") :-
 test("is error") :-
     is_error("ERROR disk full").
 
-test("not error") :-
-    \+ is_error("INFO ok").
+test("not error", fail) :-
+    is_error("INFO ok").
 ```
 
 ### CSV Field Extraction
@@ -418,8 +418,8 @@ test("route user") :-
 test("route api") :-
     route_api("/api/v2/data").
 
-test("not api") :-
-    \+ route_api("/users/1").
+test("not api", fail) :-
+    route_api("/users/1").
 ```
 
 ### Data Validation
@@ -437,8 +437,8 @@ valid_ipv4(S) :-
 test("valid email") :-
     valid_email("alice@example.com").
 
-test("invalid email") :-
-    \+ valid_email("not-an-email").
+test("invalid email", fail) :-
+    valid_email("not-an-email").
 
 test("valid ipv4") :-
     valid_ipv4("192.168.1.1").
@@ -494,8 +494,8 @@ match_prefix(PREFIX, TEXT) :-
 test("dynamic prefix") :-
     match_prefix("hello", "hello world").
 
-test("dynamic prefix fail") :-
-    \+ match_prefix("bye", "hello world").
+test("dynamic prefix fail", fail) :-
+    match_prefix("bye", "hello world").
 ```
 
 Dynamic patterns are compiled at runtime (no precompilation). Named-group
