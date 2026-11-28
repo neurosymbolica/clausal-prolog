@@ -37,6 +37,10 @@ _CASES = [
 ]
 
 
+#: The expected "answer" of a .clausal case its load refuses.
+_NON_MONOTONE_REFUSED = "refused at load: is not provided in Clausal Prolog"
+
+
 def _write(tmp_path, name, ext, src):
     path = tmp_path / f"{name}{ext}"
     path.write_text(src)
@@ -63,11 +67,19 @@ def _every_case(surface, tmp_path):
                 continue
             src = f"t(X) :- {iso}, X = 1.\nt(2).\n"
             ext = ".pl" if surface == "pl" else ".clausal"
+            if ext == ".clausal" and iso.startswith("\\+"):
+                # Clausal Prolog refuses \+/once/forall from 2.0 (operator
+                # ruling 2026-11-28): the load refuses it; .pl and the seam
+                # run the case, and in_findall checks the same catch without it.
+                expected = _NON_MONOTONE_REFUSED
         try:
             got = _answers(load_clausal_module(
                 _write(tmp_path, f"{surface}_{label}", ext, src)))
         except Exception as exc:  # noqa: BLE001 -- named in the report
             got = f"{type(exc).__name__}: {exc}"
+        if expected is _NON_MONOTONE_REFUSED and isinstance(got, str) \
+                and "is not provided in Clausal Prolog" in got:
+            got = expected
         out.append((label, got, expected))
     return out
 

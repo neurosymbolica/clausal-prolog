@@ -85,6 +85,24 @@ ROWS = [
     ("repeat_through_call", "once(call(repeat)), R = yes", ["yes"]),
     ("repeat_inside_catch", "once(catch(repeat, E, R = E)), R = yes", ["yes"]),
     ("repeat_is_callable", "G = repeat, once(G), R = yes", ["yes"]),
+    # The same, cut-free: call_nth/2 takes the first answer.
+    ("repeat_first", "call_nth(repeat, 1), R = yes", ["yes"]),
+    ("repeat_first_per_outer_answer",
+     "findall(x, (between(1, 3, _), call_nth(repeat, 1)), R)", ["[x,x,x]"]),
+    ("repeat_first_inside_member",
+     "findall(X, (member(X, [a, b]), call_nth(repeat, 1)), R)", ["[a,b]"]),
+    ("repeat_first_succeeds_again_on_backtrack",
+     "retractall(tick(_)), assertz(tick(0)), "
+     "call_nth((repeat, retract(tick(K)), K1 is K + 1, assertz(tick(K1)), "
+     "K1 >= 4), 1), R = K1", ["4"]),
+    ("repeat_first_then_bounded_generator",
+     "call_nth((repeat, between(1, 3, I), I >= 2), 1), R = I", ["2"]),
+    ("repeat_first_through_call", "call_nth(call(repeat), 1), R = yes",
+     ["yes"]),
+    ("repeat_first_inside_catch",
+     "call_nth(catch(repeat, E, R = E), 1), R = yes", ["yes"]),
+    ("repeat_first_is_callable", "G = repeat, call_nth(G, 1), R = yes",
+     ["yes"]),
     # ── between/3: the upper bound is an integer ────────────────────────
     ("between_inf_check", "between(1, inf, 5), R = yes",
      ["type_error(integer,inf)"]),
@@ -108,6 +126,29 @@ ROWS = [
 ]
 
 
+#: Rows that spell once/1 or \+: Clausal Prolog refuses \+/once/forall
+#: from 2.0 (operator ruling 2026-11-28).  They run as ISO on ``.pl`` and in
+#: the oracles; a ``.clausal`` module answers each with the run-time refusal
+#: (the goal reaches call/1 as data), caught by run_row/3.
+ISO_ONLY = {"repeat_once": "once/1",
+            "repeat_once_per_outer_answer": "once/1",
+            "repeat_inside_member": "once/1",
+            "repeat_succeeds_again_on_backtrack": "once/1",
+            "repeat_then_bounded_generator": "once/1",
+            "repeat_double_negation": "(\\+)/1",
+            "repeat_negation_fails": "(\\+)/1",
+            "repeat_through_call": "once/1",
+            "repeat_inside_catch": "once/1",
+            "repeat_is_callable": "once/1"}
+
+
+def _expected(suffix: str, i: int) -> list[str]:
+    rid, _goal, answers = ROWS[i]
+    if suffix == CLAUSAL_PROLOG and rid in ISO_ONLY:
+        return [f"existence_error(procedure,{ISO_ONLY[rid]})"]
+    return answers
+
+
 def _program(goals: list[str]) -> str:
     return DRIVER + "".join(
         f"row({i}) :- run_row({i}, ({g}), R).\n" for i, g in enumerate(goals))
@@ -123,6 +164,10 @@ def _parse(stdout: str) -> list[list[str]]:
     return rows
 
 
+def _clausal_module(name: str, src: str) -> str:
+    return f":- module({name}, []).\n" + src + f":- end_module({name}).\n"
+
+
 @pytest.fixture(scope="module", params=[PROLOG_SUFFIX, CLAUSAL_PROLOG])
 def engine_rows(request, tmp_path_factory):
     import clausal
@@ -131,7 +176,7 @@ def engine_rows(request, tmp_path_factory):
     name = "repeat_between" + suffix.replace(".", "_")
     src = _program([r[1] for r in ROWS])
     if suffix == CLAUSAL_PROLOG:
-        src = f":- module({name}, []).\n" + src + f":- end_module({name}).\n"
+        src = _clausal_module(name, src)
     path = tmp_path_factory.mktemp("repeat") / f"{name}{suffix}"
     path.write_text(src)
     mod = _load_module(name, str(path))
@@ -144,12 +189,13 @@ def engine_rows(request, tmp_path_factory):
         parsed = _parse(buf.getvalue())
         assert len(parsed) == 1, (ROWS[i][0], buf.getvalue())
         out.append(parsed[0])
-    return out
+    return suffix, out
 
 
 @pytest.mark.parametrize("i", range(len(ROWS)), ids=[r[0] for r in ROWS])
 def test_engine(engine_rows, i):
-    assert engine_rows[i] == ROWS[i][2], (ROWS[i][1], engine_rows[i])
+    suffix, rows = engine_rows
+    assert rows[i] == _expected(suffix, i), (ROWS[i][1], rows[i])
 
 
 _ORACLE_PRELUDE = (":- use_module(library(lists)).\n"
@@ -194,6 +240,10 @@ nth(N) :- call_nth(repeat, N).
 counted(N, L) :- findall(x, (between(1, N, _), once(repeat)), Xs), length(Xs, L).
 """
 
+#: Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+#: 2026-11-28): there call_nth/2 takes repeat's first answer.
+_BOUNDED_CLAUSAL = _BOUNDED.replace("once(repeat)", "call_nth(repeat, 1)")
+
 
 @pytest.fixture(scope="module", params=[PROLOG_SUFFIX, CLAUSAL_PROLOG])
 def bounded_module(request, tmp_path_factory):
@@ -201,7 +251,7 @@ def bounded_module(request, tmp_path_factory):
     name = "repeat_bounded" + suffix.replace(".", "_")
     src = _BOUNDED
     if suffix == CLAUSAL_PROLOG:
-        src = f":- module({name}, []).\n" + src + f":- end_module({name}).\n"
+        src = _clausal_module(name, _BOUNDED_CLAUSAL)
     path = tmp_path_factory.mktemp("repeat_bounded") / f"{name}{suffix}"
     path.write_text(src)
     return _load_module(name, str(path))
@@ -230,8 +280,9 @@ def test_repeat_200000_retries_bounded(bounded_module):
 
 
 def test_repeat_200000_outer_solutions_bounded(bounded_module):
-    """200000 ``once(repeat)`` calls under findall: each one's choicepoint
-    is dropped by once/1, so the run is linear and flat."""
+    """200000 ``once(repeat)`` calls under findall (``call_nth(repeat, 1)``
+    in ``.clausal``): each one's choicepoint is dropped, so the run is
+    linear and flat."""
     from clausal.logic.variables import Var, deref
     length = Var()
     got = [deref(length) for _ in solve(("counted", 200000, length),

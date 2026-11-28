@@ -19,7 +19,8 @@ now a closure cell too.
 The Clausal Prolog (``.clausal``) surface auto-declares every functor a file
 uses, so it never had the bug; its twin here is a control, as are
 ``call(once, G)`` (a bare atom closure) and the existence errors that must
-stay.
+stay.  Its ``forall``/``once`` closures are refused from 2.0 (operator ruling
+2026-11-28), so those two run on ``.pl`` instead.
 
 Answers, Scryer 0.9 (``library(iso_ext)`` for forall/2) and Trealla, verified
 2026-10-13:
@@ -137,6 +138,20 @@ built_eval(G) :- G = eval_(1 + 2).
 """
 
 
+#: once/1 and forall/2 closures on the ``.pl`` surface: Clausal Prolog
+#: refuses \+/once/forall from 2.0 (operator ruling 2026-11-28), so its
+#: ``once_0``/``forall_1`` assert the refusal and this file runs them as ISO.
+_PL_FORALL_ONCE = """
+g(1).
+g(2).
+forall_1(N) :- call(forall(g(X)), X > N).
+once_0(X) :- call(once, g(X)).
+"""
+
+#: The surfaces that run once/1 and forall/2.
+_RUN_FORALL_ONCE = ["seam_trampoline", "seam_shallow", "pl"]
+
+
 def _load(tmp_path, monkeypatch, name, suffix, text):
     from clausal.import_hook import _load_module
     monkeypatch.syspath_prepend(str(tmp_path))
@@ -155,6 +170,8 @@ def mod(request, tmp_path, monkeypatch):
     if surface == "clausal":
         m = _load(tmp_path, monkeypatch, name, ".clausal",
                   _CLAUSAL.replace("NAME", name))
+    elif surface == "pl":
+        m = _load(tmp_path, monkeypatch, name, ".pl", _PL_FORALL_ONCE)
     else:
         shallow = (f"-shallow([{_PREDS}])" if surface == "seam_shallow"
                    else "")
@@ -213,14 +230,29 @@ def test_call_findall_1_closure(mod):
     assert _answers(mod, "findall_1", Var()) == [([1, 2],)]
 
 
+@pytest.mark.parametrize("mod", _RUN_FORALL_ONCE, indirect=True)
 def test_call_forall_1_closure(mod):
     assert _answers(mod, "forall_1", 0) == [(0,)]
     assert _answers(mod, "forall_1", 1) == []
 
 
+@pytest.mark.parametrize("mod", _RUN_FORALL_ONCE, indirect=True)
 def test_call_once_atom_closure(mod):
     """Control: an atom closure always worked."""
     assert _answers(mod, "once_0", Var()) == [(1,)]
+
+
+@pytest.mark.parametrize("mod", ["clausal"], indirect=True)
+def test_clausal_prolog_refuses_the_forall_and_once_closures(mod):
+    """Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+    2026-11-28): call/N extends the closure to forall/2 or once/1, and that
+    goal is ``existence_error(procedure, Name/Arity)``."""
+    with pytest.raises(LogicException) as info:
+        _answers(mod, "forall_1", 0)
+    assert _existence_pi(_deref_walk(info.value.term)) == ("/", "forall", 2)
+    with pytest.raises(LogicException) as info:
+        _answers(mod, "once_0", Var())
+    assert _existence_pi(_deref_walk(info.value.term)) == ("/", "once", 1)
 
 
 def test_a_partial_special_form_builds_its_cell(mod):

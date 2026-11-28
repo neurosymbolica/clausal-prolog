@@ -236,6 +236,26 @@ FROZEN_ROWS = [
      ["G = freeze(X,w(a)), freeze(X,w(a)), freeze(Y,w(b))."]),
 ]
 
+#: Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+#: 2026-11-28): on ``.clausal`` the rows that undo an attribute with \+
+#: undo it with findall/3 instead, and must answer the same.
+CLAUSAL_PROLOG_GOALS = {
+    "\\+ \\+ dif(X,1), freeze(Y,w(g)), freeze(X,w(h)), X = Y, X = 1":
+        "findall(t, dif(X,1), _), freeze(Y,w(g)), freeze(X,w(h)), X = Y,"
+        " X = 1",
+    "\\+ (freeze(X,w(z)), fail), freeze(Y,w(g)), freeze(X,w(h)), X = Y,"
+    " X = 1":
+        "findall(t, (freeze(X,w(z)), fail), _), freeze(Y,w(g)),"
+        " freeze(X,w(h)), X = Y, X = 1",
+}
+
+
+def _for_suffix(rows, suffix):
+    if suffix != ".clausal":
+        return rows
+    return [(CLAUSAL_PROLOG_GOALS.get(g, g), want) for g, want in rows]
+
+
 _ALIAS = re.compile(r"\b([A-Z_]\w*) = ([A-Z_]\w*)(?=,|\.$)")
 
 #: A goal put after each row, so the output splits back into rows.
@@ -299,6 +319,7 @@ def _wrong(rows, got):
 @pytest.mark.parametrize("rows", [ROWS, CLAUSAL_ONLY_ROWS, FROZEN_ROWS],
                          ids=["oracle", "clausal_only", "frozen"])
 def test_aliased_delays_merge(tmp_path, mode, suffix, rows):
+    rows = _for_suffix(rows, suffix)
     got, err = _clausal_rows(tmp_path, mode, suffix, rows)
     wrong = _wrong(rows, got)
     assert not wrong, (wrong, err)

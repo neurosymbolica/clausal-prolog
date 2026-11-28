@@ -186,7 +186,23 @@ def test_library_re_findall_runs_from_a_clausal_body(tree):
     assert _xs(mod, "body") == expected
 
 
-@pytest.mark.parametrize("suffix", SURFACES)
+#: Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+#: 2026-11-28), so the tests where once/1 IS the special form run it on
+#: ``.pl`` and pin the ``.clausal`` refusal beside it.
+NON_MONOTONE_REFUSED = "is not provided in Clausal Prolog"
+
+
+def test_an_unimported_special_form_is_refused_in_clausal_prolog(tree):
+    tree.write("isf_plain_refused", ".clausal", """
+        :- module(isf_plain_refused, [t/1]).
+        t(X) :- once(member(X, [a, b])).
+        :- end_module(isf_plain_refused).
+        """)
+    with pytest.raises(SyntaxError, match=NON_MONOTONE_REFUSED):
+        tree.load("isf_plain_refused")
+
+
+@pytest.mark.parametrize("suffix", [".pl"])
 def test_an_unimported_special_form_still_lowers_its_goals(tree, suffix):
     """The control: with nothing imported, once/1 is the special form, and
     its argument is a goal."""
@@ -198,7 +214,7 @@ def test_an_unimported_special_form_still_lowers_its_goals(tree, suffix):
     assert _xs(mod, "t") == ["a"]
 
 
-@pytest.mark.parametrize("suffix", SURFACES)
+@pytest.mark.parametrize("suffix", [".pl"])
 def test_a_dropped_import_gives_the_special_form_its_goals_back(
         tree, suffix):
     """``use_module(m, [])`` after the clause drops the import, so the goal
@@ -217,6 +233,36 @@ def test_a_dropped_import_gives_the_special_form_its_goals_back(
     assert len(list(call("t", "true", module=mod))) == 1
     with pytest.raises(Exception, match="instantiation_error"):
         list(call("t", Var(), module=mod))
+
+
+def test_a_dropped_import_gives_clausal_prolog_the_refused_once_back(tree):
+    """The ``.clausal`` twin of the test above: once the import is dropped,
+    ``once(X)`` is the special form again, which Clausal Prolog refuses --
+    at load, or (if the load lowers it as the import's data first) when
+    the goal is compiled to run."""
+    tag = "isd_refused"
+    _definer(tree, ".clausal", f"{tag}_m", "once", 1, "X")
+    tree.write(f"{tag}_u", ".clausal", f"""
+        :- module({tag}_u, [t/1]).
+        :- use_module({tag}_m, [once/1]).
+        t(X) :- once(X).
+        :- use_module({tag}_m, []).
+        :- end_module({tag}_u).""")
+    from clausal.logic.exceptions import LogicException
+    try:
+        mod = tree.load(f"{tag}_u")
+    except SyntaxError as exc:
+        assert NON_MONOTONE_REFUSED in str(exc)
+        return
+    except LogicException as exc:
+        # the compiler meets the special form while the load compiles t/1
+        assert _deref_walk(exc.term)[1] == (
+            "existence_error", "procedure", ("/", "once", 1))
+        return
+    with pytest.raises(LogicException) as info:
+        list(call("t", "true", module=mod))
+    assert _deref_walk(info.value.term)[1] == (
+        "existence_error", "procedure", ("/", "once", 1))
 
 
 @pytest.mark.parametrize("suffix", SURFACES)
@@ -245,13 +291,15 @@ def test_a_dropped_import_gives_an_iterated_goal_back(
 
 def test_a_control_construct_in_an_imported_goal_position_is_refused(tree):
     """``->`` is refused in a .clausal goal at load, whichever predicate
-    the name reaches: with once/1 imported, ``once((true -> true ; fail))``
-    is refused as it is without the import."""
-    _definer(tree, ".clausal", "isc_m", "once", 1, "_", fact=True)
+    the name reaches: with catch/3 imported, ``catch((true -> true ; fail),
+    _, true)`` is refused as it is without the import.  (It imported once/1;
+    Clausal Prolog refuses \\+/once/forall from 2.0, operator ruling
+    2026-11-28, which would refuse the line before its ``->``.)"""
+    _definer(tree, ".clausal", "isc_m", "catch", 3, "_, _, _", fact=True)
     tree.write("isc_u", ".clausal", """
         :- module(isc_u, [t/0]).
-        :- use_module(isc_m, [once/1]).
-        t :- once((true -> true ; fail)).
+        :- use_module(isc_m, [catch/3]).
+        t :- catch((true -> true ; fail), _, true).
         :- end_module(isc_u).
         """)
     with pytest.raises(SyntaxError, match="refused"):

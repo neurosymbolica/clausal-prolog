@@ -75,10 +75,18 @@ print(json.dumps(out))
 """
 
 
+#: Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+#: 2026-11-28): its t_negation says "the block fails" with findall/3.
+PROGRAM_CLAUSAL = PROGRAM.replace(
+    "t_negation(X) :- \\+ call({X > 1, X < 0}), X = ok.",
+    "t_negation(X) :- findall(x, call({X > 1, X < 0}), []), X = ok.")
+assert PROGRAM_CLAUSAL != PROGRAM
+
+
 def _program(suffix: str, name: str) -> str:
     if suffix == ".clausal":
         exports = ", ".join(f"{n}/1" for n in EXPECTED)
-        return (f":- module({name}, [{exports}]).\n{HEADER}{PROGRAM}"
+        return (f":- module({name}, [{exports}]).\n{HEADER}{PROGRAM_CLAUSAL}"
                 f":- end_module({name}).\n")
     return HEADER + PROGRAM
 

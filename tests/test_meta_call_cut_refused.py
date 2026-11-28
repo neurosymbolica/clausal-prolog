@@ -23,6 +23,11 @@ Two cases, split on whether the cut is the WHOLE goal of the call:
 ``assertz(!)`` / ``asserta(!)`` are ``permission_error(modify,
 static_procedure, !/0)`` (ISO 8.9.1.3 c, Scryer); they used to STORE a fact
 ``!/0``.
+
+Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+2026-11-28): a ``.clausal`` module meta-calling one gets
+``existence_error(procedure, Name/Arity)`` too (the tests at the end), so
+the rows that route a cut through them run on the ``.pl`` surface.
 """
 from __future__ import annotations
 
@@ -202,9 +207,6 @@ s(findall_conj, L) :- G = !, findall(X, (p(X), G), L).
 s(findall_disj, L) :- G = !, findall(X, (p(X) ; G), L).
 s(findall_nested, L) :- G = !, findall(X, (p(X), (true, G)), L).
 s(findall4, L) :- G = !, findall(X, (p(X), G), L, []).
-s(neg, L) :- G = !, findall(x, \\+ (p(_), G, fail), L).
-s(once, L) :- G = !, findall(X, once((p(X), G)), L).
-s(forall, L) :- G = !, findall(x, forall(p(_), (true, G)), L).
 s(catch, L) :- G = !, findall(X, catch((p(X), G), foo, true), L).
 s(aggregate_all, L) :- G = !, aggregate_all(count, (p(_), G), L).
 s(bagof, L) :- G = !, bagof(X, (p(X), G), L).
@@ -224,17 +226,44 @@ s(whole, L) :- G = !, findall(x, G, L).
 s(late, L) :- findall(X, (p(X), G = !, G), L).
 s(clause_body, L) :- findall(X, cb(X), L).
 s(cut_free, L) :- G = true, findall(X, (p(X), G), L).
+"""
+
+#: The rows that write \+, once/1 or forall/2: Clausal Prolog refuses all
+#: three from 2.0 (operator ruling 2026-11-28), at load when written in a
+#: body, so a ``.pl`` file keeps them as written and a ``.clausal`` file
+#: builds the same goals as terms and meta-calls them, which is refused at run
+#: time -- before the cut inside is reached.
+PL_ROWS = """\
+s(neg, L) :- G = !, findall(x, \\+ (p(_), G, fail), L).
+s(once, L) :- G = !, findall(X, once((p(X), G)), L).
+s(forall, L) :- G = !, findall(x, forall(p(_), (true, G)), L).
 s(not_callable, L) :- G = 1, findall(X, once((X = 8 ; G)), L).
 s(not_callable_deep, L) :- G = (true, 1), findall(X, once((X = 8 ; G)), L).
 """
 
+CLAUSAL_PROLOG_ROWS = """\
+s(neg, L) :- G = !, B = (\\+ (p(_), G, fail)), findall(x, B, L).
+s(once, L) :- G = !, B = once((p(X), G)), findall(X, B, L).
+s(forall, L) :- G = !, B = forall(p(_), (true, G)), findall(x, B, L).
+s(not_callable, L) :- G = 1, findall(X, (X = 8 ; G), L).
+s(not_callable_deep, L) :- G = (true, 1), findall(X, (X = 8 ; G), L).
+"""
+
 #: Every route a Clausal Prolog module meta-calls a body holding a cut by.
 RUNTIME_CUT_REFUSED = [
-    "findall_conj", "findall_disj", "findall_nested", "findall4", "neg",
-    "once", "forall", "catch", "aggregate_all", "bagof", "setof",
+    "findall_conj", "findall_disj", "findall_nested", "findall4",
+    "catch", "aggregate_all", "bagof", "setof",
     "bagof_caret", "setup_call_cleanup", "call_cleanup", "call_n",
     "variable_body", "lambda", "if_branch", "if_else_branch", "bound_body",
 ]
+
+#: The routes through \+, once/1 and forall/2: a ``.clausal`` module refuses
+#: the construct itself (operator ruling 2026-11-28), so the cut inside is
+#: never reached; the ``.pl`` rows below still run the cut.
+RUNTIME_NON_MONOTONE_REFUSED = {
+    "neg": ("/", "\\+", 1), "once": ("/", "once", 1),
+    "forall": ("/", "forall", 2),
+}
 
 #: Scryer's answer for each row in a ``.pl`` file (2026-10-23; the same
 #: program with library(lambda), lists and iso_ext loaded).
@@ -248,22 +277,23 @@ SCRYER = {
 }
 
 
-def _load_surface(tmp_path, name, suffix):
+def _load_surface(tmp_path, name, suffix, rows):
     path = tmp_path / f"{name}{suffix}"
-    path.write_text(RUNTIME_CUT_SRC)
+    path.write_text(RUNTIME_CUT_SRC + rows)
     return _load_module(name, str(path)).__dict__["$module"]
 
 
 @pytest.fixture
 def clausal_prolog(tmp_path):
     from clausal._suffixes import CLAUSAL_PROLOG_SUFFIXES
-    return _load_surface(tmp_path, "cutbound_cl", CLAUSAL_PROLOG_SUFFIXES[0])
+    return _load_surface(tmp_path, "cutbound_cl", CLAUSAL_PROLOG_SUFFIXES[0],
+                         CLAUSAL_PROLOG_ROWS)
 
 
 @pytest.fixture
 def iso_prolog(tmp_path):
     from clausal._suffixes import PROLOG_SUFFIX
-    return _load_surface(tmp_path, "cutbound_pl", PROLOG_SUFFIX)
+    return _load_surface(tmp_path, "cutbound_pl", PROLOG_SUFFIX, PL_ROWS)
 
 
 def _answers(mod, name):
@@ -280,6 +310,17 @@ def test_a_cut_bound_before_the_meta_call_is_refused(clausal_prolog, name):
     so for a cut written there, 2026-10-20), so a cut bound into it is a
     cut inside a meta-called body as well."""
     assert _answers(clausal_prolog, name) == [("caught", CUT_REFUSED)], name
+
+
+@pytest.mark.parametrize("name", sorted(RUNTIME_NON_MONOTONE_REFUSED))
+def test_a_bound_cut_under_a_refused_construct_is_the_construct_refused(
+        clausal_prolog, name):
+    """Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+    2026-11-28): the meta-called ``\\+``/``once``/``forall`` goal is refused
+    as a procedure it does not provide, before its cut is converted."""
+    assert _answers(clausal_prolog, name) == [
+        ("caught", ("existence_error", "procedure",
+                    RUNTIME_NON_MONOTONE_REFUSED[name]))], name
 
 
 @pytest.mark.parametrize("name, want", [
@@ -302,16 +343,20 @@ def test_call_of_a_variable_bound_to_a_cut_is_true(clausal_prolog):
         == ["ran"]
 
 
+@pytest.mark.parametrize("surface", ["clausal_prolog", "iso_prolog"])
 def test_a_non_callable_bound_into_a_meta_argument_names_the_whole_goal(
-        clausal_prolog):
+        request, surface):
     """ISO 7.6.2 / Scryer: ``type_error(callable, (X = 8 ; 1))``, checked when
-    once/1 converts its goal; it used to be ``type_error(callable, 1)``."""
-    [(tag, err)] = _answers(clausal_prolog, "not_callable")
+    the meta-call converts its goal (findall/3 here, once/1 in the ``.pl``
+    rows: Clausal Prolog refuses once/1 from 2.0); it used to be
+    ``type_error(callable, 1)``."""
+    mod = request.getfixturevalue(surface)
+    [(tag, err)] = _answers(mod, "not_callable")
     assert tag == "caught" and err[:2] == ("type_error", "callable")
     culprit = err[2]
     assert culprit[0] == ";" and culprit[1][0] == "=" and culprit[2] == 1
     # deeper, through the bound variable: still the whole goal
-    [(tag, err)] = _answers(clausal_prolog, "not_callable_deep")
+    [(tag, err)] = _answers(mod, "not_callable_deep")
     assert tag == "caught" and err[:2] == ("type_error", "callable")
     assert err[2][0] == ";" and err[2][2] == (",", True, 1)
 
@@ -341,3 +386,110 @@ def test_a_pl_module_keeps_call_of_a_bound_cut_true(iso_prolog):
     R = Var()
     assert [walk(deref(R)) for _ in pcall("u", R, module=iso_prolog)] \
         == ["ran"]
+
+
+# ── \+/1, once/1 and forall/2 reached at run time ─────────────────────────
+#
+# Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+# 2026-11-28).  Written in a ``.clausal`` body they are refused at load; built
+# as a term and meta-called (call/N, a findall goal, a variable goal) they
+# are ``existence_error(procedure, Name/Arity)``, the form ``->`` gets, which
+# ``catch/3`` sees as an ordinary error.  A ``.pl`` module runs every row.
+
+NON_MONOTONE_SRC = """\
+p(1).
+p(2).
+r(Name, R) :- catch((m(Name, L), R = ran(L)), error(E, _), R = caught(E)).
+m(call_forall, L) :- findall(x, call(forall(p(X), X > 0)), L).
+m(call_n_neg, L) :- findall(x, call(\\+, fail), L).
+m(call_n_once, L) :- findall(X, call(once, p(X)), L).
+m(call_n_forall, L) :- findall(x, call(forall(p(X)), X > 0), L).
+m(findall_neg, L) :- G = (\\+ p(3)), findall(x, G, L).
+m(findall_once, L) :- G = once(p(X)), findall(X, G, L).
+m(findall_forall, L) :- G = forall(p(X), X > 0), findall(x, G, L).
+m(findall_nested, L) :- G = (p(X), \\+ X = 2), findall(X, G, L).
+m(variable_goal, L) :- G = once(p(X)), findall(X, (true, G), L).
+m(catch_goal, L) :- G = once(p(X)), findall(X, catch(G, foo, true), L).
+m(maplist_closure, L) :- findall(x, maplist(once, [p(_)]), L).
+"""
+
+#: row -> (the refused indicator, the ``.pl`` answer)
+NON_MONOTONE_ROWS = {
+    "call_forall": (("/", "forall", 2), ["x"]),
+    "call_n_neg": (("/", "\\+", 1), ["x"]),
+    "call_n_once": (("/", "once", 1), [1]),
+    "call_n_forall": (("/", "forall", 2), ["x"]),
+    "findall_neg": (("/", "\\+", 1), ["x"]),
+    "findall_once": (("/", "once", 1), [1]),
+    "findall_forall": (("/", "forall", 2), ["x"]),
+    "findall_nested": (("/", "\\+", 1), [1]),
+    "variable_goal": (("/", "once", 1), [1]),
+    "catch_goal": (("/", "once", 1), [1]),
+    "maplist_closure": (("/", "once", 1), ["x"]),
+}
+
+
+def _load_non_monotone(tmp_path, name, suffix):
+    path = tmp_path / f"{name}{suffix}"
+    path.write_text(NON_MONOTONE_SRC)
+    return _load_module(name, str(path)).__dict__["$module"]
+
+
+def _row(mod, name):
+    R = Var()
+    return [walk(deref(R)) for _ in pcall("r", name, R, module=mod)]
+
+
+@pytest.mark.parametrize("name", sorted(NON_MONOTONE_ROWS))
+def test_a_meta_called_non_monotone_construct_is_refused(tmp_path, name):
+    from clausal._suffixes import CLAUSAL_PROLOG_SUFFIXES
+    mod = _load_non_monotone(tmp_path, "nonmono_cl", CLAUSAL_PROLOG_SUFFIXES[0])
+    indicator, _ = NON_MONOTONE_ROWS[name]
+    assert _row(mod, name) == [
+        ("caught", ("existence_error", "procedure", indicator))], name
+
+
+@pytest.mark.parametrize("name", sorted(NON_MONOTONE_ROWS))
+def test_a_pl_module_runs_the_meta_called_construct(tmp_path, name):
+    from clausal._suffixes import PROLOG_SUFFIX
+    mod = _load_non_monotone(tmp_path, "nonmono_pl", PROLOG_SUFFIX)
+    _, want = NON_MONOTONE_ROWS[name]
+    assert _row(mod, name) == [("ran", want)], name
+
+
+#: ``\\+`` and ``once/1`` written in ``call/1``'s goal are visible at load,
+#: so a ``.clausal`` file holding one is refused then, as ``call((q, !))`` is;
+#: a ``.pl`` file runs them.  (``forall/2`` there waits for run time: a file
+#: may define its own.)
+VISIBLE_IN_CALL = {
+    "call_neg": ("m(L) :- G = fail, findall(x, call(\\+ G), L).\n", ["x"]),
+    "call_once": ("p(1).\np(2).\nm(L) :- findall(X, call(once(p(X))), L).\n", [1]),
+}
+
+
+@pytest.mark.parametrize("name", sorted(VISIBLE_IN_CALL))
+def test_a_construct_written_in_call_is_refused_at_load(tmp_path, name):
+    from clausal._suffixes import CLAUSAL_PROLOG_SUFFIXES, PROLOG_SUFFIX
+    src, want = VISIBLE_IN_CALL[name]
+    path = tmp_path / f"vis_{name}{CLAUSAL_PROLOG_SUFFIXES[0]}"
+    path.write_text(src)
+    with pytest.raises(SyntaxError, match="is not provided in Clausal Prolog"):
+        _load_module(f"vis_{name}", str(path))
+    path = tmp_path / f"vis_{name}_pl{PROLOG_SUFFIX}"
+    path.write_text(src)
+    mod = _load_module(f"vis_{name}_pl", str(path)).__dict__["$module"]
+    L = Var()
+    assert [walk(deref(L)) for _ in pcall("m", L, module=mod)] == [want]
+
+
+def test_the_run_time_refusal_gives_the_advice(tmp_path):
+    """The message names the construct and points at dif/2, if_/3 or a
+    ``.pl`` module."""
+    from clausal._suffixes import CLAUSAL_PROLOG_SUFFIXES
+    mod = _load_non_monotone(tmp_path, "nonmono_msg", CLAUSAL_PROLOG_SUFFIXES[0])
+    with pytest.raises(LogicException) as ei:
+        list(pcall("m", "findall_once", Var(), module=mod))
+    assert _formal(ei.value) == ("existence_error", "procedure",
+                                 ("/", "once", 1))
+    text = str(ei.value)
+    assert "not provided in Clausal Prolog" in text and ".pl module" in text

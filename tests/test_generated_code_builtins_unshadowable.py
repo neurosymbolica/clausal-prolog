@@ -57,9 +57,12 @@ def _first(mod, goal):
 
 # ── the reported shape ──────────────────────────────────────────────────────
 
+#: The report's ``t/1`` was ``once(phrase(...))``; Clausal Prolog refuses
+#: \+/once/forall from 2.0 (operator ruling 2026-11-28), and copy//1 is
+#: deterministic here, so the phrase is called directly.
 REPORTED = """\
 :- module(@MOD@, [t/1]).
-t(Out) :- once(phrase(copy([a, b]), Out)).
+t(Out) :- phrase(copy([a, b]), Out).
 copy([]) --> [].
 copy([C|Cs]) --> [C], copy(Cs).
 value(list([X|Xs])) --> value(X), commas(Xs).
@@ -75,21 +78,25 @@ def test_dcg_head_functor_list_beside_a_list_pattern_nonterminal(tmp_path):
 # ── Clausal Prolog: a user functor named like an emitted builtin ────────────
 
 #: goal -> (clauses, expected answer).  Each exercises a different emitter.
+#: No probe writes once/1 (Clausal Prolog refuses \+/once/forall from 2.0,
+#: operator ruling 2026-11-28): ``_first`` takes the first answer and
+#: abandons the rest, which is what once/1 did for these probes.
 PROLOG_PROBES = {
     # first-argument list dispatch on a bound list
-    "t_dispatch": ("t_dispatch(Out) :- once(phrase(copy([a, b]), Out)).\n"
+    "t_dispatch": ("t_dispatch(Out) :- phrase(copy([a, b]), Out).\n"
                    "copy([]) --> [].\ncopy([C|Cs]) --> [C], copy(Cs).\n",
                    "ab"),
     # ... on an UNBOUND list: every class in the isinstance tuple is read,
     # then the is_var branch
-    "t_dispvar": ("t_dispvar(N) :- once(phrase(copy(L), [a, b])), "
+    "t_dispvar": ("t_dispvar(N) :- phrase(copy(L), [a, b]), "
                   "length(L, N).\n", 2),
     "t_callnth": ("t_callnth(Out) :- call_nth(member(Out, [a, b, c]), 2).\n",
                   "b"),
     "t_scc": ("t_scc(Out) :- setup_call_cleanup(true, Out = a, true).\n", "a"),
     "t_freeze": ("t_freeze(Out) :- freeze(X, Out = done), X = go.\n", "done"),
     "t_catch": ("t_catch(Out) :- catch(throw(oops), E, Out = E).\n", "oops"),
-    "t_multi": ("t_multi(Out) :- once(mc(Out)).\nmc(X) :- X = a.\n"
+    # abandoning mc/1's choicepoint after its first answer closes it
+    "t_multi": ("t_multi(Out) :- mc(Out).\nmc(X) :- X = a.\n"
                 "mc(X) :- X = b.\n", "a"),
     # an imported predicate (module-level import plumbing runs at load)
     "t_import": ("t_import(Out) :- dep(Out).\n", 2),

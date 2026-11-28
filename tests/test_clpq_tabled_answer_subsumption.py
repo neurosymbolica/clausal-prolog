@@ -24,6 +24,7 @@ import signal
 import pytest
 
 from clausal.import_hook import _load_module
+from clausal.logic.exceptions import LogicException
 from clausal.logic.solve import _query_cache, call
 from clausal.logic.variables import Var, deref
 
@@ -63,6 +64,11 @@ pairs(N) :- findall(X-Y, (c(X), c(Y)), L), length(L, N).
 :- table(q/1).
 q(X) :- {X >= 1, X =< 5}.
 prime :- q(_).
+"""
+
+# Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+# 2026-11-28): the negations are ISO only, loaded with GROW on .pl.
+NEGATION = """\
 neg_far :- {X >= 10}, \\+ q(X).
 neg_near :- {X >= 4}, \\+ q(X).
 """
@@ -165,14 +171,31 @@ def test_an_answer_with_only_clpq_constraints_waits_for_the_table(program):
     assert _answers(program, "pairs") == [(9,)]
 
 
-def test_negation_over_a_complete_table_sees_the_callers_store(program):
+def test_negation_over_a_complete_table_sees_the_callers_store(tmp_path):
     """{X >= 10}, \\+ q(X): no answer of q/1 (1 =< X =< 5) is consistent
     with X >= 10, so the negation holds.  The old solver failed it:
-    the scan posted the row on a scratch trail, a store without X >= 10."""
+    the scan posted the row on a scratch trail, a store without X >= 10.
+    ISO only: Clausal Prolog has no negation (the test below)."""
+    program = _load(tmp_path, GROW + NEGATION, ".pl")
     assert len(_answers(program, "prime", arity=0)) == 1
     for _ in range(2):
         assert len(_answers(program, "neg_far", arity=0)) == 1
         assert _answers(program, "neg_near", arity=0) == []
+
+
+def test_negation_over_a_table_is_refused_in_clausal_prolog(tmp_path):
+    """Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+    2026-11-28): written in a clause body, at load; built and called at
+    run time, as an existence error."""
+    with pytest.raises(SyntaxError, match="is not provided in Clausal Prolog"):
+        _load(tmp_path, GROW + NEGATION, ".clausal")
+    module = _load(tmp_path, GROW + (
+        "neg_far :- {X >= 10}, G = (\\+ q(X)), call(G).\n"), ".clausal")
+    assert len(_answers(module, "prime", arity=0)) == 1
+    with pytest.raises(LogicException) as caught:
+        _answers(module, "neg_far", arity=0)
+    assert caught.value.term[1] == (
+        "existence_error", "procedure", ("/", "\\+", 1))
 
 
 def test_negation_in_the_seam_sees_the_callers_store(tmp_path):
@@ -192,12 +215,14 @@ w(X) :- {X >= 1, X =< 5}, \\+ u.
 """
 
 
-@pytest.mark.parametrize("suffix", SURFACES)
-def test_a_judged_conditional_answer_keeps_its_constraints(tmp_path, suffix):
+def test_a_judged_conditional_answer_keeps_its_constraints(tmp_path):
     """query_wfs/judged_answers delivers a conditional (Undefined) answer
     after the solve, from its own leader's row: X was unconstrained there
     (sup/2 failed).  The residue is taken when the answer is derived and
-    the row is replayed through ``TableEntry.unify_row``."""
+    the row is replayed through ``TableEntry.unify_row``.  ISO only: the
+    undefined u/0 needs \\+, which Clausal Prolog refuses from 2.0
+    (operator ruling 2026-11-28; the test below)."""
+    suffix = ".pl"
     from clausal.logic.clpq import sup
     from clausal.logic.seam import judged_answers
     from clausal.logic.solve import _resolved_goal_and_module
@@ -214,3 +239,8 @@ def test_a_judged_conditional_answer_keeps_its_constraints(tmp_path, suffix):
             bound = Var()
             seen.append((truth, sup(x, bound, trail) and deref(bound)))
         assert seen == [(Undefined, 5)]
+
+
+def test_the_undefined_program_is_refused_in_clausal_prolog(tmp_path):
+    with pytest.raises(SyntaxError, match="is not provided in Clausal Prolog"):
+        _load(tmp_path, WFS, ".clausal")

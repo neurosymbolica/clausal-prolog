@@ -143,14 +143,20 @@ _PROGRAMS = {
     "head_and_index": (f"h(a). h({T}). h(b). h(c). h({T2}).\n"
                        f"t :- h({T}), h({T2}), findall(x, h(_), [_, _, _, _, _]).", 1),
     "head_mismatch": (f"h(a). h({T}). h(b). h(c).\nt :- h({T2}).", 0),
-    "two_deep_args": (f"p({T}, {T2}).\nt :- p({T}, {T2}), \\+ p({T2}, {T}).", 1),
+    "two_deep_args": (f"p({T}, {T2}).\nt :- p({T}, {T2}), findall(x, p({T2}, {T}), []).", 1),
     "arith": (f"t :- X is {N}, X =:= 300, {N} > 299.", 1),
     "builtin": (f"t :- functor({T}, F, A), F == (+), A == 2, arg(2, {T}, a).", 1),
 }
 
 
-@pytest.mark.parametrize("ext", [".pl", ".clausal"])
-@pytest.mark.parametrize("name", sorted(_PROGRAMS))
+#: Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+#: 2026-11-28): these rows run as ISO only; the .clausal load is refused.
+_ISO_ONLY = {"naf"}
+
+
+@pytest.mark.parametrize("name, ext", [
+    (name, ext) for name in sorted(_PROGRAMS) for ext in (".pl", ".clausal")
+    if ext == ".pl" or name not in _ISO_ONLY])
 def test_a_deep_ground_call_argument_loads_and_runs(tmp_path, name, ext):
     src, answers = _PROGRAMS[name]
     mod = f"deeplit{next(_names)}"
@@ -162,3 +168,17 @@ def test_a_deep_ground_call_argument_loads_and_runs(tmp_path, name, ext):
         warnings.simplefilter("ignore")      # singleton-variable lint
         m = _load_module(mod, str(path)).__dict__["$module"]
     assert sum(1 for _ in pcall("t", module=m)) == answers
+
+
+@pytest.mark.parametrize("name", sorted(_ISO_ONLY))
+def test_clausal_prolog_refuses_the_iso_only_rows(tmp_path, name):
+    src, _answers = _PROGRAMS[name]
+    mod = f"deeplit{next(_names)}"
+    src = f":- module({mod}, [t/0]).\n{src}\n:- end_module({mod}).\n"
+    path = tmp_path / f"{mod}.clausal"
+    path.write_text(src + "\n")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        with pytest.raises(SyntaxError,
+                           match="is not provided in Clausal Prolog"):
+            _load_module(mod, str(path))

@@ -1073,7 +1073,7 @@ class TestRuleClausesHandedBack:
         m = self._load(tmp_path, "te_rule_mixed_list", (
             "term_expansion(gen(N), [count(N),\n"
             "                        (double(N, D) :- D is N * 2),\n"
-            "                        (small(N) :- N > 0, \\+ N > 100),\n"
+            "                        (small(N) :- N > 0, N =< 100),\n"
             "                        (either(N, W) :- (W = left ; W = right)),\n"
             "                        (all(N, L) :- findall(X, member(X, [N, N]), L))],\n"
             "               S, S).\n"
@@ -1096,15 +1096,17 @@ class TestRuleClausesHandedBack:
 
     def test_clausal_meta_goals_in_a_built_body(self, tmp_path):
         """Special-form goal arguments are goals (``setof/3`` with its
-        ``^`` prefix, ``once/1``), a variable goal is ``call/1``, and a
-        built-in library's qualified goal is the builtin."""
+        ``^`` prefix, ``findall/3``), a variable goal is ``call/1``, and a
+        built-in library's qualified goal is the builtin.  (Clausal Prolog
+        refuses \\+/once/forall from 2.0, operator ruling 2026-11-28:
+        ``o`` takes findall's first answer, ``n`` is dif/2.)"""
         m = self._load(tmp_path, "te_rule_meta_goals", (
             "term_expansion(gen(N), [\n"
             "    (s(L) :- setof(X, Y^member(X-Y, [N-a, 1-b]), L)),\n"
-            "    (o(X) :- once(member(X, [N, 9]))),\n"
+            "    (o(X) :- findall(Y, member(Y, [N, 9]), [X|_])),\n"
             "    (a(L) :- lists:append([N], [N], L)),\n"
             "    (v(G) :- G),\n"
-            "    (n(X) :- \\+ X = N)], S, S).\n"
+            "    (n(X) :- dif(X, N))], S, S).\n"
             "gen(3).\n"))
         assert self._rows(m, "s", 1) == [([1, 3],)]
         assert self._rows(m, "o", 1) == [(3,)]
@@ -1136,6 +1138,20 @@ class TestRuleClausesHandedBack:
         with pytest.raises(SyntaxError, match="cut-free"):
             self._load(tmp_path, "te_rule_if_then", (
                 "term_expansion(pd(X), (pd2(X) :- (X > 0 -> true ; fail)), S, S).\n"
+                "pd(1).\n"))
+
+    @pytest.mark.parametrize("goal", ["\\+ X > 1", "once(X > 0)",
+                                      "forall(X > 0, true)"])
+    def test_clausal_a_non_monotone_goal_in_a_built_rule_is_refused(
+            self, tmp_path, goal):
+        """Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+        2026-11-28), built as written, at load: \\+ and once/1 by the front
+        end (SyntaxError), forall/2 -- a name a file may define -- by the goal
+        compiler (existence_error(procedure, forall/2))."""
+        with pytest.raises((SyntaxError, LogicException),
+                           match="is not provided in Clausal Prolog"):
+            self._load(tmp_path, "te_rule_non_monotone", (
+                f"term_expansion(pd(X), (pd2(X) :- {goal}), S, S).\n"
                 "pd(1).\n"))
 
     def test_clausal_a_number_in_a_built_body_is_refused(self, tmp_path):
@@ -1314,15 +1330,13 @@ _EQUIVALENT_BODIES_CLAUSAL = [
     ("unify", "R = X", [1, "a"]),
     ("disjunction", "(R = a ; R = b)", [1]),
     ("comparison", "X > 0, R = pos", [1, -1]),
-    ("negation", "\\+ X = 1, R = not_one", [1, 2]),
+    ("dif", "dif(X, 1), R = not_one", [1, 2]),
     ("findall", "findall(Y, member(Y, [X, X]), R)", [1]),
     ("setof", "setof(Y-Z, member(Y-Z, [2-b, 1-a]), R)", [1]),
     ("bagof_caret", "bagof(Y, Z^member(Y-Z, [1-a, 2-b]), R)", [1]),
-    ("once", "once(member(R, [X, z]))", [1]),
     ("call_var", "G = (R = X), call(G)", [1]),
     ("var_goal", "G = (R = X), G", [1]),
     ("catch", "catch(throw(oops), E, R = caught(E))", [1]),
-    ("forall", "forall(member(Y, [1, 2]), Y > X), R = all", [0, 1]),
     ("if_reif", "if_(X = 1, R = one, R = other)", [1, 2]),
     ("if_reif_or", "if_((X = 1 ; X = 2), R = small, R = big)", [1, 3]),
     ("clpq", "{R = X + 1}", [1]),
@@ -1334,12 +1348,18 @@ _EQUIVALENT_BODIES_CLAUSAL = [
     ("nil_goal", "catch([], error(F, _), R = F)", [1]),
     ("call_n", "call(member(R), [X, q])", [1]),
     ("true_fail", "(fail ; true), R = t", [1]),
-    ("nested_meta", "findall(Y, (member(Y, [1, 2, 3]), \\+ Y = X), R)", [2]),
+    ("nested_meta", "findall(Y, (member(Y, [1, 2, 3]), dif(Y, X)), R)", [2]),
 ]
 
 #: ``.pl``: what may cut, and a special-form goal holding a variable
-#: (converted when it is CALLED, ISO 7.6.2).
+#: (converted when it is CALLED, ISO 7.6.2).  Clausal Prolog refuses
+#: \\+/once/forall from 2.0 (operator ruling 2026-11-28), so their rows
+#: are here.
 _EQUIVALENT_BODIES_PL = [
+    ("negation", "\\+ X = 1, R = not_one", [1, 2]),
+    ("once", "once(member(R, [X, z]))", [1]),
+    ("forall", "forall(member(Y, [1, 2]), Y > X), R = all", [0, 1]),
+    ("nested_meta", "findall(Y, (member(Y, [1, 2, 3]), \\+ Y = X), R)", [2]),
     ("cut", "member(R, [X, b]), !", [1]),
     ("if_then_else", "( X > 0 -> R = pos ; R = neg )", [1, -1]),
     ("cut_in_var_goal", "G = !, findall(Y, (member(Y, [1, 2]), G), R)", [1]),
@@ -1481,9 +1501,12 @@ class TestWrittenAndBuiltClausesAgree:
     def test_clausal_refusals_agree(self, tmp_path):
         """What the front end refuses written, it refuses built, at load:
         a string or list goal, a cut in a call/1 argument, a ``$`` name,
-        an unrepresentable name."""
+        an unrepresentable name, and (from 2.0) \\+ and once/1.  (A built
+        forall/2, a name a file may define, is refused at load by the goal
+        compiler instead: test_clausal_a_non_monotone_goal_in_a_built_rule_is_refused.)"""
         for i, body in enumerate(['"ab"', "[a]", "call((true, !))",
-                                  "'$foo'(1)", "'True'"]):
+                                  "'$foo'(1)", "'True'", "\\+ true",
+                                  "once(true)"]):
             written = tmp_path / f"te_refuse_w{i}.clausal"
             written.write_text(f"w :- {body}.\n")
             with pytest.raises(SyntaxError) as w_exc:

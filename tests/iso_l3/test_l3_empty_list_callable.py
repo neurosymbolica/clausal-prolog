@@ -21,7 +21,8 @@ from __future__ import annotations
 
 import pytest
 
-# One body, both surfaces: nothing here uses cut, ``->`` or ``*->``.
+# One body, both surfaces: nothing here uses cut, ``->`` or ``*->``; the
+# ``.clausal`` copy spells ``\+`` as findall/3 (``_text`` below).
 DEFINED = """\
 :- dynamic([]/0).
 :- dynamic('[]'/1).
@@ -66,10 +67,25 @@ u(no_current, ok) :- \\+ current_predicate([]/0).
 
 SURFACES = [".pl", ".clausal"]
 
+#: Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+#: 2026-11-28): its copy of a text says ``\+ G`` as ``findall(x, G, [])``.
+_NAF_GOALS = ["[](c)", "[]", "current_predicate([]/0)", "phrase([], [a])",
+              "phrase(x, [a, b])", "phrase(y, [a])"]
+
+
+def _text(text, suffix):
+    if suffix == ".pl":
+        return text
+    for goal in _NAF_GOALS:
+        text = text.replace(f"\\+ {goal}.", f"findall(x, {goal}, []).")
+    assert "\\+" not in text, text
+    return text
+
 
 @pytest.mark.parametrize("suffix", SURFACES)
 def test_a_text_may_define_and_call_the_empty_list(native, ans, suffix):
-    mod = native.load("nil_defined" + suffix[1:], DEFINED, suffix=suffix)
+    mod = native.load("nil_defined" + suffix[1:], _text(DEFINED, suffix),
+                      suffix=suffix)
     got = {row: len(ans(mod, "t", 1, row)) for row in ROWS}
     assert got == {row: 1 for row in ROWS}
 
@@ -77,7 +93,8 @@ def test_a_text_may_define_and_call_the_empty_list(native, ans, suffix):
 @pytest.mark.parametrize("suffix", SURFACES)
 def test_the_empty_list_with_no_clauses_is_an_existence_error(native, ans,
                                                               suffix):
-    mod = native.load("nil_undefined" + suffix[1:], UNDEFINED, suffix=suffix)
+    mod = native.load("nil_undefined" + suffix[1:], _text(UNDEFINED, suffix),
+                      suffix=suffix)
     pi0 = ("existence_error", "procedure", ("/", [], 0))
     assert ans(mod, "u", 2, "goal") == [pi0]
     assert ans(mod, "u", 2, "quoted") == [pi0]
@@ -123,7 +140,8 @@ d(abolish) :- assertz([]), abolish([]/0),
 
 @pytest.mark.parametrize("suffix", SURFACES)
 def test_the_database_builtins_take_the_empty_list_head(native, ans, suffix):
-    mod = native.load("nil_db" + suffix[1:], DATABASE, suffix=suffix)
+    mod = native.load("nil_db" + suffix[1:], _text(DATABASE, suffix),
+                      suffix=suffix)
     rows = ["assertz", "asserta", "retract", "retractall", "abolish"]
     assert {r: len(ans(mod, "d", 1, r)) for r in rows} == {r: 1 for r in rows}
 
@@ -195,7 +213,8 @@ GRAMMAR_ROWS = ["phrase_nil_empty", "phrase_nil_not_a", "phrase3_nil",
 
 @pytest.mark.parametrize("suffix", SURFACES)
 def test_a_grammar_rule_may_have_the_head_empty_list(native, ans, suffix):
-    mod = native.load("nil_grammar" + suffix[1:], GRAMMAR, suffix=suffix)
+    mod = native.load("nil_grammar" + suffix[1:], _text(GRAMMAR, suffix),
+                      suffix=suffix)
     got = {row: len(ans(mod, "t", 1, row)) for row in GRAMMAR_ROWS}
     assert got == {row: 1 for row in GRAMMAR_ROWS}
 

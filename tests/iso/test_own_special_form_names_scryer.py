@@ -119,6 +119,14 @@ SURFACES = [(PL, "native"), (PL, "translator"), (CLAUSAL, "native")]
 SURFACE_IDS = ["pl", "pl-translator", "clausal"]
 
 
+def _for_surface(text: str, suffix: str) -> str:
+    """Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+    2026-11-28): a forall/2 the file does not define does not load there, so
+    on ``.clausal`` those cases are asked of freeze/2, another definable
+    special form whose second argument is a goal."""
+    return text.replace("forall", "freeze") if suffix == CLAUSAL else text
+
+
 @pytest.fixture(params=SURFACES, ids=SURFACE_IDS)
 def surface(request, monkeypatch):
     suffix, frontend = request.param
@@ -171,10 +179,14 @@ def test_other_module_keeps_the_special_form(tmp_path, surface,
         q1(L) :- findall(Y, forall(Y, true), L).
         """) + (":- end_module(own_sf_definer).\n"
                 if surface == CLAUSAL else ""))
-    (tmp_path / f"own_sf_user{surface}").write_text(textwrap.dedent("""\
+    # On .clausal the user's special form is freeze/2 (_for_surface): its
+    # goal runs once V is bound, where the definer's forall/2 is not called.
+    use = ("freeze(V, integer(V)), V = 1" if surface == CLAUSAL
+           else "forall(member(X, [1, 2]), integer(X))")
+    (tmp_path / f"own_sf_user{surface}").write_text(textwrap.dedent(f"""\
         :- module(own_sf_user, [t/1]).
         :- use_module(own_sf_definer).
-        t(L) :- q1(L), forall(member(X, [1, 2]), integer(X)).
+        t(L) :- q1(L), {use}.
         """) + (":- end_module(own_sf_user).\n"
                 if surface == CLAUSAL else ""))
     try:
@@ -286,9 +298,11 @@ def test_term_expansion_definition_refused(tmp_path, surface):
     from clausal.logic.compiler.terms_to_goalop import (  # noqa: PLC0415
         UnseenSpecialFormDefinitionError,
     )
-    text = ("term_expansion(mk, (forall(X, _) :- X = mine), S, S).\nmk.\n"
-            + _ROUTES)
-    with pytest.raises(UnseenSpecialFormDefinitionError, match="forall/2"):
+    text = _for_surface(
+        "term_expansion(mk, (forall(X, _) :- X = mine), S, S).\nmk.\n"
+        + _ROUTES, surface)
+    name = "freeze/2" if surface == CLAUSAL else "forall/2"
+    with pytest.raises(UnseenSpecialFormDefinitionError, match=name):
         mod = _load(tmp_path, surface, text, "_own_sf_te")
         _collected(mod, "q1")
 
@@ -302,6 +316,14 @@ def test_dynamic_engine(tmp_path, surface):
     """``dynamic(forall/2)`` makes the name the file's own procedure too."""
     mod = _load(tmp_path, surface, DYNAMIC_PROGRAM, "_own_sf_dynamic")
     assert _collected(mod, "t") == [["a"]]
+
+
+def test_clausal_prolog_refuses_a_forall_the_file_does_not_define(tmp_path):
+    """Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+    2026-11-28); a file's own forall/2 is its own predicate (test_engine)."""
+    with pytest.raises(SyntaxError, match="is not provided in Clausal Prolog"):
+        _load(tmp_path, CLAUSAL,
+              "t :- forall(member(X, [1, 2]), integer(X)).\n", "_own_sf_none")
 
 
 def test_dynamic_oracle(oracle):

@@ -41,13 +41,17 @@ not_implied_strict :- {X >= 2}, entailed(X > 2).
 % Inconsistent with the store.
 disentailed :- in_q(X, 0, 100), {X =< 4}, entailed(X > 10).
 
-store_unchanged(S) :- {X =< 4}, entailed(X =< 5), \+ entailed(X =< 3), sup(X, S).
+% Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+% 2026-11-28): findall(x, G, []) says G fails, as \+ G did.
+store_unchanged(S) :-
+    {X =< 4}, entailed(X =< 5), findall(x, entailed(X =< 3), []), sup(X, S).
 
 all_cases :-
     implied, implied_through_another_variable, implied_equality,
     implied_disequality, implied_disequality_unbounded_below,
     implied_built_at_run_time, implied_module_form,
-    \+ not_implied, \+ not_implied_strict, \+ disentailed,
+    findall(x, not_implied, []), findall(x, not_implied_strict, []),
+    findall(x, disentailed, []),
     store_unchanged(S), S =:= 4.
 """
 

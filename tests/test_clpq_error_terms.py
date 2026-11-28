@@ -171,9 +171,13 @@ case(block_of_an_unsatisfiable_cell_built_at_run_time) :-
 def _clausal_program():
     expectations = "".join(
         f"expected({name}, {want}).\n" for name, want in EXPECTED.items())
+    # Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+    # 2026-11-28): outcome/2 collects every answer of case/1 where it took
+    # once/1's first, and all_cases checks that every case passes (a failing
+    # case is still printed) where it asked that none fail.
     return (":- use_module(library(clpq)).\n" + CASES + expectations + r"""
 outcome(N, R) :-
-    catch((findall(x, once(case(N)), L),
+    catch((findall(x, case(N), L),
            (L == [], R = false ; L \== [], R = true)),
           E, R = caught(E)).
 
@@ -181,7 +185,9 @@ check(N) :-
     expected(N, Want), outcome(N, Got),
     (Got = Want ; Got \= Want, write(failed(N, Got)), nl, fail).
 
-all_cases :- findall(N, (expected(N, _), \+ check(N)), []).
+all_cases :-
+    findall(N, expected(N, _), All),
+    findall(N, (expected(N, _), check(N)), All).
 """)
 
 

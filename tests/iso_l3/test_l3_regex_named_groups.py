@@ -101,17 +101,17 @@ f(D, YEAR, OTHER) :- match("(?P<YEAR>\\\\d{4})", D).
 
 
 # A group binds only where goal expansion reaches it: the clause body's
-# control constructs.  It never descends into a meta-argument (once/1,
-# catch/3, forall/2, findall/3 ...), and a binding under \+ never escapes
-# it, so a group there binds nothing, and the singleton lint must not count
-# it either.
+# control constructs.  It never descends into a meta-argument (call/1,
+# catch/3, findall/3 ...), so a group there binds nothing, and the
+# singleton lint must not count it either.  Clausal Prolog refuses
+# \+/once/forall from 2.0 (operator ruling 2026-11-28): their cases are
+# refusals now (test_a_group_under_a_refused_meta_call_is_refused).
 @pytest.mark.parametrize("name, body", [
-    ("once_group", 'once(match("(?P<X>\\\\d+)", S))'),
+    ("call_group", 'call(match("(?P<X>\\\\d+)", S))'),
     ("catch_group", 'catch(match("(?P<X>\\\\d+)", S), _, true)'),
     ("catch_error_group", 'catch_error(match("(?P<X>\\\\d+)", S), _)'),
-    ("forall_group", 'forall(match("(?P<X>\\\\d+)", S), true)'),
-    ("naf_group", '\\+ match("(?P<X>\\\\d+)x", S)'),
-    ("once_qualified", 'once(re:match("(?P<X>\\\\d+)", S))'),
+    ("findall_group", 'findall(x, match("(?P<X>\\\\d+)", S), [_])'),
+    ("catch_qualified", 'catch(re:match("(?P<X>\\\\d+)", S), _, true)'),
     ("findall_qualified", 'findall(x, re:search("(?P<X>\\\\d+)", S), _)'),
 ])
 def test_a_group_inside_a_meta_argument_binds_nothing_and_is_a_singleton(
@@ -122,6 +122,23 @@ def test_a_group_inside_a_meta_argument_binds_nothing_and_is_a_singleton(
     assert any("`X`" in m for m in singles), singles
     [answer] = ans(mod, name, 2, chars("42"))
     assert is_var(answer)
+
+
+@pytest.mark.parametrize("name, body, construct", [
+    ("once_group", 'once(match("(?P<X>\\\\d+)", S))', "`once/1`"),
+    ("forall_group", 'forall(match("(?P<X>\\\\d+)", S), true)',
+     "`forall/2`"),
+    ("naf_group", '\\+ match("(?P<X>\\\\d+)x", S)', "`\\+`"),
+    ("once_qualified", 'once(re:match("(?P<X>\\\\d+)", S))', "`once/1`"),
+])
+def test_a_group_under_a_refused_meta_call_is_refused(native, name, body,
+                                                      construct):
+    """Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+    2026-11-28), a regex group inside one included."""
+    with pytest.raises(SyntaxError) as info:
+        _load(native, "rx_refused_" + name, f"{name}(S, X) :- {body}.\n")
+    assert construct in str(info.value), str(info.value)
+    assert "is not provided in Clausal Prolog" in str(info.value)
 
 
 # ── module-qualified calls ──────────────────────────────────────────────────

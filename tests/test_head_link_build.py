@@ -28,6 +28,8 @@ from clausal.testing import load_clausal_module
 N = 3 * LIST_VIEW_MIN
 LETTERS = "b" * N
 
+# Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+# 2026-11-28): ``unified`` tests its ground lists with dif/2.
 _PROGRAM = f"""\
 mk(0, L, L).
 mk(N, L, [N|T]) :- N > 0, N1 is N-1, mk(N1, L, T).
@@ -55,7 +57,7 @@ open_eq(R) :- mk({N}, Z, L), mk({N}, Z, L2), ( L == L2, R = eq ; L \\== L2, R = 
 compared(R) :- mk({N}, [], L), mk({N - 1}, [], L2), compare(R, L, L2).
 sorted(S) :- mk({N}, [], L), msort(L, [S|_]).
 rest_length(R) :- mk({N}, [], L), L = [_|T], length(T, R).
-unified(R) :- mk({N}, [], L), mk({N}, [], L2), ( L = L2, R = yes ; \\+ L = L2, R = no ).
+unified(R) :- mk({N}, [], L), mk({N}, [], L2), ( L = L2, R = yes ; dif(L, L2), R = no ).
 built(L) :- mk({N}, [], L).
 """
 

@@ -68,9 +68,12 @@ def test_call_of_an_if_term(native, ans, suffix):
 
 
 def test_the_else_answer_carries_dif(native, ans, suffix):
-    mod = _load(native, suffix, _name("ifr_dif", suffix), """\
+    # Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+    # 2026-11-28): there "X = a fails" is findall(x, X = a, []).
+    fails = "\\+ X = a" if suffix == ".pl" else "findall(x, X = a, [])"
+    mod = _load(native, suffix, _name("ifr_dif", suffix), f"""\
         c(X, R) :- call(if_(X = a, R = yes, R = no)).
-        t(ok) :- c(X, no), \\+ X = a.
+        t(ok) :- c(X, no), {fails}.
         """)
     assert ans(mod, "t") == ["ok"]
 

@@ -78,12 +78,25 @@ all_w(L) :- findall(T, w(T), L).
 wrong :- first(_), \\+ (w(f(A, B)), A = a, B = b).
 """
 
+#: Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+#: 2026-11-28): there the negation is findall/3 of no solutions, which
+#: replays (or not) the same table.
+TODO_CLAUSAL = TODO.replace(
+    "\\+ (w(f(A, B)), A = a, B = b)",
+    "findall(x, (w(f(A, B)), A = a, B = b), [])")
+assert TODO_CLAUSAL != TODO
+
+
+def _todo(suffix):
+    return TODO if suffix == ".pl" else TODO_CLAUSAL
+
 
 @pytest.mark.parametrize("suffix", [".pl", ".clausal"])
 def test_an_answer_with_a_repeated_variable_is_not_a_duplicate(native, ans, suffix):
     """``w(f(_, _))`` and ``w(f(X, X))`` are two answers: the second is a
     different variant (its variables are one), not a duplicate of the first."""
-    mod = native.load("l3_vk_todo" + suffix.strip("."), TODO, suffix=suffix)
+    mod = native.load("l3_vk_todo" + suffix.strip("."), _todo(suffix),
+                      suffix=suffix)
     [rows] = ans(mod, "all_w")
     assert [shape(r) for r in rows] == [("f", "_", "_"), ("f", "_", "_")]
     general, repeated = rows
@@ -96,7 +109,8 @@ def test_a_negation_does_not_replay_the_repeated_variable_table(native, ans, suf
     """``first(_)`` tables ``w(f(X, X))``; the later ``w(f(A, B))`` is a
     different subgoal and must not replay that table.  The negation of a
     provable goal fails: ``w(f(a, b))`` holds."""
-    mod = native.load("l3_vk_naf" + suffix.strip("."), TODO, suffix=suffix)
+    mod = native.load("l3_vk_naf" + suffix.strip("."), _todo(suffix),
+                      suffix=suffix)
     assert ans(mod, "wrong", 0) == []
 
 

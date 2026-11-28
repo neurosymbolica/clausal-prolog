@@ -92,6 +92,9 @@ def test_a_hole_bound_to_a_non_list_is_the_tail(tmp_path, dq, front):
     assert r.stdout.splitlines() == _expected(dq), r.stdout
 
 
+# Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+# 2026-11-28): the programs below, shared by every front end, test with
+# \=, \== and findall(x, G, []) instead of \+.
 G_SOURCE = """\
 :- dynamic(r/1).
 hd([H|T], H, T).
@@ -109,14 +112,14 @@ hd([H|T], H, T).
     ("X = [a|T], T = foo, X \\= [a,f,o,o], writeq(yes)", "yes"),
     ("X = [a|T], T = foo, hd(X, H, R), writeq(H-R)", "a-foo"),
     ("append([x], V, L), V = foo, L == [x|foo], writeq(L)", "[x|foo]"),
-    ("X = [a|T], T = foo, \\+ length(X, _), writeq(yes)", "yes"),
-    ("X = [a|T], T = foo, \\+ is_list(X), writeq(yes)", "yes"),
+    ("X = [a|T], T = foo, findall(x, length(X, _), []), writeq(yes)", "yes"),
+    ("X = [a|T], T = foo, findall(x, is_list(X), []), writeq(yes)", "yes"),
     ("X = [a|T], T = [], is_list(X), writeq(X)", "[a]"),
     ("X = [a|T], T = foo, copy_term(X, Y), writeq(Y)", "[a|foo]"),
     ("X = [a|T], T = foo, catch(msort(X, _), error(E, _), true), writeq(E)",
      "type_error(list,[a|foo])"),
     # assertz copies a partial list: the stored hole is not the caller's.
-    ("assertz(r([a|T])), r([_|R]), \\+ R == T, writeq(yes)", "yes"),
+    ("assertz(r([a|T])), r([_|R]), R \\== T, writeq(yes)", "yes"),
     ("assertz(r([a|T])), r(Y), Y = [a,b], var(T), writeq(Y)", "[a,b]"),
 ])
 def test_g_partial_list_tails(tmp_path, front, goal, out):
@@ -204,16 +207,16 @@ def test_list_builtins_read_a_hole_built_improper_list_as_the_literal(
 
 CYCLIC = """\
 c1 :- X = [a|X], X = [H|_], write(H), nl.
-c2 :- X = [a|X], Y = [b|Y], \\+ X = Y, write(yes), nl.
-c3 :- X = [a|X], Y = [b|Y], \\+ X == Y, write(yes), nl.
-c4 :- X = [a|X], \\+ X == [a], write(yes), nl.
-c5 :- X = [a|X], \\+ X = foo, write(yes), nl.
+c2 :- X = [a|X], Y = [b|Y], X \\= Y, write(yes), nl.
+c3 :- X = [a|X], Y = [b|Y], X \\== Y, write(yes), nl.
+c4 :- X = [a|X], X \\== [a], write(yes), nl.
+c5 :- X = [a|X], X \\= foo, write(yes), nl.
 c6 :- X = [a|X], X = [_,_,_|_], write(yes), nl.
-c7 :- X = [a|X], \\+ is_list(X), write(yes), nl.
+c7 :- X = [a|X], findall(x, is_list(X), []), write(yes), nl.
 c8 :- X = [a|X], X == X, write(yes), nl.
 c10 :- X = f(X), X == X, write(yes), nl.
 c12 :- X = [a|X], memberchk(a, X), write(yes), nl.
-c13 :- X = [a|X], \\+ X = [], write(yes), nl.
+c13 :- X = [a|X], X \\= [], write(yes), nl.
 main :- c1, c2, c3, c4, c5, c6, c7, c8, c10, c12, c13.
 """
 
@@ -277,7 +280,7 @@ n1 :- X = [a,b|X], nth0(5, X, E), writeq(E), nl.
 n2 :- X = [a,b|X], nth1(3, X, E), writeq(E), nl.
 n3 :- X = [a,b|X], nth0(1, X, E, R), R = [P,Q|_], writeq(E-P-Q), nl.
 n4 :- X = [a|X], catch(length(X, _), error(E, _), true), writeq(E), nl.
-n5 :- X = [a|X], \\+ length(X, 3), writeq(no), nl.
+n5 :- X = [a|X], findall(x, length(X, 3), []), writeq(no), nl.
 main :- u1, u2, u3, u4, n1, n2, n3, n4, n5.
 """
 
@@ -322,7 +325,7 @@ t(22) :- X = [a|T], T = 1, msort([[a|1.0], X], S), msort([[a|1.0], [a|1]], S), S
 t(23) :- X = [a|T], T = [1], msort([[a,1.0], X], S), msort([[a,1.0], [a,1]], S), S = [P, Q], P \\== Q.
 t(24) :- X = [a|T], T = 1, Y = [a|U], U = 1.0, sort([X, Y, [a|1], [a|1.0]], S), length(S, 2).
 t(25) :- X = [a|T], T = [1], Y = [a|U], U = [1.0], sort([X, Y, [a,1], [a,1.0]], S), length(S, 2).
-t(26) :- X = [a|T], T = 1, X == [a|1], \\+ X @< [a|1], \\+ X @> [a|1].
+t(26) :- X = [a|T], T = 1, X == [a|1], findall(x, X @< [a|1], []), findall(x, X @> [a|1], []).
 t(27) :- X = [V|T], Y = [W|T], V = 1, W = 1.0, X \\== Y.
 t(28) :- X = [a|T], Y = [a|U], X \\== Y, T = U, X == Y.
 t(29) :- X = [a|T], T = [b|U], Y = [a,b|U], X == Y, Y == X.
@@ -332,7 +335,7 @@ t(32) :- X = [a|T], T = [b|U], Y = [a|W], W = [b,c|U], X \\== Y.
 t(33) :- X = [a|T], Y = [b|T], X \\== Y.
 t(34) :- X = [1|T], Y = [2|T], X \\== Y.
 p(K) :- catch(t(K), E, (write(K), write('-err '), write(E), nl, fail)), write(K), write('-yes'), nl.
-p(K) :- \\+ catch(t(K), _, fail), write(K), write('-no'), nl.
+p(K) :- findall(x, catch(t(K), _, fail), []), write(K), write('-no'), nl.
 main :- p(1), p(2), p(3), p(4), p(5), p(6), p(7), p(8), p(9), p(10), p(11), p(12), p(13),
         p(14), p(15), p(16), p(17), p(18), p(19), p(20), p(21), p(22), p(23), p(24), p(25), p(26),
         p(27), p(28), p(29), p(30), p(31), p(32), p(33), p(34).

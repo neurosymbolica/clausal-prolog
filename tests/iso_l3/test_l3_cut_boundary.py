@@ -41,9 +41,6 @@ m_findall(R) :- catch((G = (q(_), !), findall(x, G, L), R = L), error(E, _), R =
 m_bagof(R) :- catch((G = (q(_), !), bagof(x, G, L), R = L), error(E, _), R = E).
 m_setof(R) :- catch((G = (q(_), !), setof(x, G, L), R = L), error(E, _), R = E).
 m_aggregate_all(R) :- catch((G = (q(_), !), aggregate_all(count, G, L), R = L), error(E, _), R = E).
-m_not(R) :- catch((G = (q(_), !), (\\+ G, R = no ; R = yes)), error(E, _), R = E).
-m_once(R) :- catch((G = (q(_), !), once(G), R = ran), error(E, _), R = E).
-m_forall(R) :- catch((G = (q(_), !), forall(G, true), R = ran), error(E, _), R = E).
 m_catch(R) :- catch((G = (q(_), !), catch(G, foo, true), R = ran), error(E, _), R = E).
 m_call_nth(R) :- catch((G = (q(_), !), call_nth(G, 1), R = ran), error(E, _), R = E).
 m_scc(R) :- catch((G = (q(_), !), setup_call_cleanup(true, G, true), R = ran), error(E, _), R = E).
@@ -55,8 +52,30 @@ m_if_then(R) :- catch((G = (q(_) -> true), call(G), R = ran), error(E, _), R = E
 m_soft_cut(R) :- catch((G = ';'('*->'(q(_), true), true), call(G), R = ran), error(E, _), R = E).
 """
 
+# Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+# 2026-11-28), so a cut cannot reach .clausal through them: written, they
+# are refused at load (CL_NON_MONOTONE); built at run time (CL_META_NON_MONOTONE)
+# the control itself is the existence error, before its goal is converted.
+# A .pl module runs them and may cut; the seam's \+/once/forall rows are in
+# _seam_rows.
+CL_NON_MONOTONE = """\
+q(1). q(2).
+m_not(R) :- catch((G = (q(_), !), (\\+ G, R = no ; R = yes)), error(E, _), R = E).
+m_once(R) :- catch((G = (q(_), !), once(G), R = ran), error(E, _), R = E).
+m_forall(R) :- catch((G = (q(_), !), forall(G, true), R = ran), error(E, _), R = E).
+"""
+CL_META_NON_MONOTONE = """\
+q(1). q(2).
+m_not(R) :- catch((G = (q(_), !), H = (\\+ G), call(H), R = ran), error(E, _), R = E).
+m_once(R) :- catch((G = (q(_), !), H = once(G), call(H), R = ran), error(E, _), R = E).
+m_forall(R) :- catch((G = (q(_), !), call(forall, G, true), R = ran), error(E, _), R = E).
+"""
+
 REFUSED = ("existence_error", "procedure", ("/", "!", 0))
 ITE_REFUSED = ("existence_error", "procedure", ("/", "->", 2))
+NAF_REFUSED = ("existence_error", "procedure", ("/", "\\+", 1))
+ONCE_REFUSED = ("existence_error", "procedure", ("/", "once", 1))
+FORALL_REFUSED = ("existence_error", "procedure", ("/", "forall", 2))
 PL_EDGE = ("permission_error", "access", "prolog_module", "plcut")
 
 
@@ -91,11 +110,28 @@ def test_runtime_built_cut_from_clausal_is_still_refused(native, ans):
 
 @pytest.mark.parametrize("row", [
     "callN", "univ", "var_goal", "call_call", "findall", "bagof", "setof",
-    "aggregate_all", "not", "once", "forall", "catch", "call_nth", "scc",
+    "aggregate_all", "catch", "call_nth", "scc",
     "call_cleanup", "freeze", "when", "phrase"])
 def test_every_meta_call_of_clausal_refuses_a_runtime_cut(native, ans, row):
     mod = native.load("clcut_meta", CL_META, suffix=".clausal")
     assert ans(mod, "m_" + row) == [REFUSED], row
+
+
+def test_clausal_refuses_written_naf_once_and_forall_at_load(native):
+    with pytest.raises(SyntaxError) as ei:
+        native.load("clcut_nonmono", CL_NON_MONOTONE, suffix=".clausal")
+    msg = str(ei.value)
+    for what in ("`\\+` (negation as failure)", "`once/1` (committed choice)",
+                 "`forall/2` (negation as failure)"):
+        assert f"{what} is not provided in Clausal Prolog" in msg, msg
+
+
+@pytest.mark.parametrize("row, want", [
+    ("not", NAF_REFUSED), ("once", ONCE_REFUSED), ("forall", FORALL_REFUSED)])
+def test_clausal_refuses_runtime_naf_once_and_forall(native, ans, row, want):
+    mod = native.load("clcut_meta_nonmono", CL_META_NON_MONOTONE,
+                      suffix=".clausal")
+    assert ans(mod, "m_" + row) == [want], row
 
 
 def test_clausal_refuses_runtime_if_then_and_soft_cut(native, ans):
@@ -393,6 +429,10 @@ def test_solve_refuses_cut_and_ite_nodes_on_cut_free_modules(native, seam):
     from clausal.logic.variables import Var
     for name, mod in _targets(native, seam):
         for label, mk, want in _node_goals():
+            if name == "clausal" and label.startswith("Not("):
+                # Clausal Prolog refuses \+/once/forall from 2.0 (operator
+                # ruling 2026-11-28): the Not node is refused before its goal
+                want = NAF_REFUSED
             with pytest.raises(LogicException) as ei:
                 list(solve(mk(Var()), module=mod))
             assert _formal(ei.value) == want, (name, label)
@@ -440,6 +480,10 @@ def _meta_node_rows():
     ]
 
 
+#: The meta-calls a .clausal db refuses from 2.0 (operator ruling 2026-11-28).
+_CLAUSAL_REFUSES = {"once": ONCE_REFUSED, "forall": FORALL_REFUSED}
+
+
 def test_solve_refuses_a_cut_node_under_a_meta_call(native, seam):
     """The compiler is the choke point: a Cut or IfThenElse node is refused
     wherever it sits -- under findall/catch/call_cleanup/once/forall, built
@@ -453,6 +497,15 @@ def test_solve_refuses_a_cut_node_under_a_meta_call(native, seam):
             if name == "python" and label.startswith("cell forall"):
                 # forall runs q/1 before it converts the action, and the
                 # Python-made module defines none: nothing to compare
+                continue
+            control = _CLAUSAL_REFUSES.get(label.split()[1].split("(")[0])
+            if name == "clausal" and control:
+                # Clausal Prolog refuses \+/once/forall from 2.0 (operator
+                # ruling 2026-11-28): the row and its control are refused
+                for make in (mk, ctl):
+                    with pytest.raises(LogicException) as ei:
+                        list(solve(make(Var(), Var())[0], module=mod))
+                    assert _formal(ei.value) == control, (name, label)
                 continue
             goal, _ = mk(Var(), Var())
             with pytest.raises(LogicException) as ei:
@@ -502,25 +555,45 @@ def test_a_whole_goal_cut_node_under_a_meta_call_is_true_like_the_atom(
             "once_once": ("once", ("once", c)),
             "findall_once": ("findall", 1, ("once", c), L),
         }
+    # Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+    # 2026-11-28): on the .clausal db those rows are the control's refusal.
+    non_monotone = {"once": ONCE_REFUSED, "forall": FORALL_REFUSED,
+                    "once_once": ONCE_REFUSED, "findall_once": ONCE_REFUSED}
+
+    def refused(goal, mod):
+        with pytest.raises(LogicException) as ei:
+            list(solve(goal, module=mod))
+        return _formal(ei.value)
+
     for name, mod in _targets(native, seam) + [("pl", pl)]:
+        skip = non_monotone if name == "clausal" else {}
         atom = {k: len(list(solve(g, module=mod)))
-                for k, g in wrapped("!").items()}
+                for k, g in wrapped("!").items() if k not in skip}
         node = {k: len(list(solve(g, module=mod)))
-                for k, g in wrapped(nodes.Cut()).items()}
+                for k, g in wrapped(nodes.Cut()).items() if k not in skip}
         assert node == atom and set(atom.values()) == {1}, (name, node, atom)
+        for c in ("!", nodes.Cut()):
+            for k, g in wrapped(c).items():
+                if k in skip:
+                    assert refused(g, mod) == skip[k], (name, k)
         # \\+ over a node: \\+ ! fails, \\+ \\+ ! succeeds.
         nn = nodes.Not(operand=nodes.Not(operand=nodes.Cut()))
-        assert len(list(solve(nn, module=mod))) == 1, name
-        assert list(solve(nodes.Not(operand=nodes.Cut()), module=mod)) == []
-        assert len(list(solve(("findall", 1, nn, Var()), module=mod))) == 1
+        if name == "clausal":
+            assert refused(nn, mod) == NAF_REFUSED
+            assert refused(nodes.Not(operand=nodes.Cut()), mod) == NAF_REFUSED
+            assert refused(("findall", 1, nn, Var()), mod) == NAF_REFUSED
+        else:
+            assert len(list(solve(nn, module=mod))) == 1, name
+            assert list(solve(nodes.Not(operand=nodes.Cut()), module=mod)) == []
+            assert len(list(solve(("findall", 1, nn, Var()), module=mod))) == 1
         if name == "pl":
             continue
         nested = nodes.And(left=True, right=nodes.Cut())
-        for goal in (("once", nested), ("findall", 1, nested, Var()),
-                     nodes.Not(operand=nested)):
-            with pytest.raises(LogicException) as ei:
-                list(solve(goal, module=mod))
-            assert _formal(ei.value) == REFUSED, (name, goal)
+        for goal, control in ((("once", nested), ONCE_REFUSED),
+                              (("findall", 1, nested, Var()), None),
+                              (nodes.Not(operand=nested), NAF_REFUSED)):
+            want = control if name == "clausal" and control else REFUSED
+            assert refused(goal, mod) == want, (name, goal)
 
 
 def test_solve_runs_cut_and_ite_nodes_on_a_pl_module(native):

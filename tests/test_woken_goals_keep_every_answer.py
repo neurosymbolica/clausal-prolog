@@ -30,6 +30,11 @@ not_unif_true(Y) :- freeze(X, fail), Y = 1, X \\= go.
 not_unif_false(Y) :- freeze(X, member(Y, [1, 2, 3])), X \\= go.
 chk(Y) :- freeze(X, member(Y, [1, 2, 3])), memberchk(X, [go]).
 chk_skips(Y) :- freeze(X, X == b), memberchk(X, [a, b, c]), Y = X.
+"""
+
+# Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+# 2026-11-28): a woken goal inside \+ is checked on the ISO surface.
+_NAF = """\
 not_chk(Y) :- freeze(X, fail), Y = 1, \\+ memberchk(X, [go]).
 """
 
@@ -47,6 +52,13 @@ head_backtracks(Y) <- (freeze(X, member(Y, [1, 2, 3])), s(X, Y))
 def pl(tmp_path_factory):
     p = tmp_path_factory.mktemp("woken") / "woken.clausal"
     p.write_text(_PL)
+    return load_clausal_module(p)
+
+
+@pytest.fixture(scope="module")
+def iso(tmp_path_factory):
+    p = tmp_path_factory.mktemp("woken_iso") / "woken_naf.pl"
+    p.write_text(_NAF)
     return load_clausal_module(p)
 
 
@@ -89,10 +101,20 @@ def test_a_when_goal_keeps_every_answer(pl, goal, expected):
     ("not_unif_false", []),
     ("chk", [1]),                   # memberchk is once(member): first answer
     ("chk_skips", ["b"]),           # an element whose woken goal fails is passed over
-    ("not_chk", [1]),
 ])
 def test_woken_goals_run_inside_a_test(pl, goal, expected):
     assert _answers(pl, goal) == expected
+
+
+def test_a_woken_goal_runs_inside_negation_on_the_iso_surface(iso):
+    assert _answers(iso, "not_chk") == [1]
+
+
+def test_clausal_prolog_refuses_the_negation(tmp_path):
+    p = tmp_path / "woken_naf.clausal"
+    p.write_text(_NAF)
+    with pytest.raises(SyntaxError, match="is not provided in Clausal Prolog"):
+        load_clausal_module(p)
 
 
 @pytest.mark.parametrize("goal, expected", [

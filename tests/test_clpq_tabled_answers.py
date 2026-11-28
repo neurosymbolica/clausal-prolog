@@ -19,6 +19,7 @@ from fractions import Fraction
 import pytest
 
 from clausal.import_hook import _load_module
+from clausal.logic.exceptions import LogicException
 from clausal.logic.solve import _query_cache, call
 from clausal.logic.variables import Var, deref
 
@@ -41,6 +42,12 @@ twice(S) :- p(_X), p(Y), sup(Y, S).
 infs_r(L) :- findall(I, (r(X), inf(X, I)), L).
 d_at(V, Y) :- d(X, Y), X = V.
 e_sup(S) :- e(X, Y), Y = 2, inf(X, S).
+"""
+
+# Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+# 2026-11-28): the negation is ISO only, so a .clausal module loads PL
+# without it.
+NEGATION = """\
 not_p(V) :- \\+ p(V).
 """
 
@@ -92,10 +99,16 @@ def _answers(module, name, *fixed, arity=1):
 SURFACES = [".pl", ".clausal"]
 
 
+def _text(suffix):
+    if suffix == ".seam":
+        return SEAM
+    return PL + NEGATION if suffix == ".pl" else PL
+
+
 @pytest.fixture(params=SURFACES + [".seam"])
 def program(request, tmp_path):
     suffix = request.param
-    return _load(tmp_path, SEAM if suffix == ".seam" else PL, suffix)
+    return _load(tmp_path, _text(suffix), suffix)
 
 
 def test_the_first_call_and_a_replay_see_the_bounds(program):
@@ -157,15 +170,32 @@ def test_a_nonlinear_residue_survives_the_table(tmp_path, suffix):
         assert _answers(module, "n_at") == [(2,)]
 
 
-def test_negation_over_the_table_sees_the_bounds(program):
+@pytest.mark.parametrize("suffix", [".pl", ".seam"])
+def test_negation_over_the_table_sees_the_bounds(tmp_path, suffix):
     """``\\+ p(6)`` holds, ``\\+ p(3)`` does not, before and after p(X)'s
     table is complete.  In the seam, ``not`` over a tabled call reads the
     rows of a complete table that subsumes it (``_scan_complete_answers``),
-    with no constraint of the caller's to filter them."""
-    module = program
+    with no constraint of the caller's to filter them.  Clausal Prolog has
+    no negation (the test below)."""
+    module = _load(tmp_path, _text(suffix), suffix)
     _answers(module, "sup_p")
     for _ in range(2):
         assert len(list(call("not_p", 6, module=module))) == 1
         _query_cache.clear()
         assert list(call("not_p", 3, module=module)) == []
         _query_cache.clear()
+
+
+def test_negation_over_the_table_is_refused_in_clausal_prolog(tmp_path):
+    """Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+    2026-11-28): written in a clause body, at load; built and called at
+    run time, as an existence error."""
+    with pytest.raises(SyntaxError, match="is not provided in Clausal Prolog"):
+        _load(tmp_path, PL + NEGATION, ".clausal")
+    module = _load(tmp_path, PL + "not_p(V) :- G = (\\+ p(V)), call(G).\n",
+                   ".clausal")
+    _answers(module, "sup_p")
+    with pytest.raises(LogicException) as caught:
+        list(call("not_p", 6, module=module))
+    assert caught.value.term[1] == (
+        "existence_error", "procedure", ("/", "\\+", 1))

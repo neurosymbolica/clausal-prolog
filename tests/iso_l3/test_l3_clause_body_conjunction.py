@@ -18,6 +18,24 @@ from __future__ import annotations
 
 import pytest
 
+
+def _clausal(text: str, swaps) -> str:
+    """The ``.clausal`` copy of a ``.pl`` text.  Clausal Prolog refuses
+    \\+/once/forall from 2.0 (operator ruling 2026-11-28): each (old, new)
+    swap puts a body (or pattern) of the same shape without them in place,
+    so the rows still read a conjunction back; the ``\\+``/once rows
+    themselves stay on ``.pl``."""
+    for old, new in swaps:
+        assert old in text, old
+        text = text.replace(old, new)
+    assert "\\+" not in text, text
+    return text
+
+
+def _src(text: str, swaps, suffix: str) -> str:
+    return text if suffix == ".pl" else _clausal(text, swaps)
+
+
 SRC = """\
 :- dynamic(d/1).
 :- dynamic(e/1).
@@ -69,6 +87,14 @@ r23(L-N) :- findall(x, retract((e(_) :- findall(_, (_ = 4, _), _))), L), findall
 r24(L-R) :- findall(x, (clause(f(H), B), once(retract((f(H) :- B)))), L), findall(x, clause(f(_), _), R).
 r25(L) :- findall(H-R, (clause(f(H), B), findall(H, B, R)), L).
 """
+
+#: dif/2 for \+ X = Y: still a one-goal body that is no conjunction; and
+#: the retract once/1 wrapped is deterministic already.
+SRC_SWAPS = [
+    ("d(X) :- \\+ X = 2.", "d(X) :- dif(X, 2)."),
+    ("f(X) :- \\+ X = 7.", "f(X) :- dif(X, 7)."),
+    ("once(retract((f(H) :- B)))", "retract((f(H) :- B))"),
+]
 
 
 def _fa(*pairs):
@@ -124,7 +150,8 @@ ISO_ROWS = [
 @pytest.mark.parametrize("row,want", ROWS + ISO_ROWS,
                          ids=[r for r, _ in ROWS + ISO_ROWS])
 def test_conjunction_body_rows(native, ans, row, want, suffix):
-    mod = native.load(f"l3_conj_{row}_{suffix[1:]}", SRC, suffix=suffix)
+    mod = native.load(f"l3_conj_{row}_{suffix[1:]}",
+                      _src(SRC, SRC_SWAPS, suffix), suffix=suffix)
     assert ans(mod, row) == want
 
 
@@ -201,6 +228,21 @@ m06(L) :- findall(N, retract((n(N,_) :- (_ ; _))), L).
 m07(L) :- findall(N, retract((n(N,_) :- \\+ (nl, _))), L).
 """
 
+#: \\+ G as call(G) in n/2's bodies and the m-row patterns: the same
+#: conjunctions, inside another goal argument; findall/3 of no solutions in f05.
+SRC2_SWAPS = [
+    ("n(1,X) :- \\+ (X = 2, X = 3).", "n(1,X) :- call((X = 2, X = 3))."),
+    ("n(2,X) :- \\+ (nl, X = 1).", "n(2,X) :- call((nl, X = 1))."),
+    ("n(3,X) :- \\+ nl(X).", "n(3,X) :- call(nl(X))."),
+    ("n(5,X) :- X = 1, \\+ X = 2.", "n(5,X) :- X = 1, call(X = 2)."),
+    ("\\+ call(B)", "findall(x, call(B), [])"),
+    (":- \\+ (_, _)))", ":- call((_, _))))"),
+    (":- \\+ nl(_)))", ":- call(nl(_))))"),
+    (":- (_ = _, \\+ _)))", ":- (_ = _, call(_))))"),
+    (":- \\+ (nl, _)))", ":- call((nl, _))))"),
+    ("once(retract((c(N,H) :- B)))", "retract((c(N,H) :- B))"),
+]
+
 # Scryer's answers (2026-10-15), except g09 (Scryer panics; ISO: every
 # clause/2 Body, as a retract pattern, removes its own clause).
 ROWS2 = [
@@ -240,7 +282,8 @@ ROWS2 = [
 @pytest.mark.parametrize("suffix", [".pl", ".clausal"])
 @pytest.mark.parametrize("row,want", ROWS2, ids=[r for r, _ in ROWS2])
 def test_grouping_fail_and_nested_rows(native, ans, row, want, suffix):
-    mod = native.load(f"l3_conj2_{row}_{suffix[1:]}", SRC2, suffix=suffix)
+    mod = native.load(f"l3_conj2_{row}_{suffix[1:]}",
+                      _src(SRC2, SRC2_SWAPS, suffix), suffix=suffix)
     assert ans(mod, row) == want
 
 
@@ -263,6 +306,7 @@ z5(L) :- findall(N, retract((t(N) :- (zs, _))), L).
 z6(L) :- findall(N, retract((t(N) :- (_, zs))), L).
 z7(L) :- findall(N, (clause(t(N), B), once(retract((t(N) :- B)))), L).
 """
+SRC3_SWAPS = [("once(retract((t(N) :- B)))", "retract((t(N) :- B))")]
 
 # A conjunction whose FIRST goal is an atom (a zero-arity call: a dynamic
 # or an undefined procedure) read back as the
@@ -285,7 +329,8 @@ ROWS3 = [
 @pytest.mark.parametrize("row,want", ROWS3, ids=[r for r, _ in ROWS3])
 def test_an_atom_first_conjunct_is_not_a_functor(native, ans, row, want,
                                                  suffix):
-    mod = native.load(f"l3_conj3_{row}_{suffix[1:]}", SRC3, suffix=suffix)
+    mod = native.load(f"l3_conj3_{row}_{suffix[1:]}",
+                      _src(SRC3, SRC3_SWAPS, suffix), suffix=suffix)
     assert ans(mod, row) == want
 
 
@@ -822,6 +867,20 @@ HELPERS = {
                  ":- end_module(qh_forall).\n",
 }
 
+#: The .clausal copy: lists:once as lists:call (n13's pattern too, so it
+#: still asks that an unqualified pattern miss the qualified goal), \\+ G
+#: as findall(x, G, []), and the helper forall/2 without \\+.  Clausal
+#: Prolog refuses \\+/once/forall from 2.0 (operator ruling 2026-11-28).
+SRC5_SWAPS = [
+    ("lists:once((X = 1, X > 0))", "lists:call((X = 1, X > 0))"),
+    ("lists:once((_, _))", "lists:call((_, _))"),
+    (":- once((_, _))))", ":- call((_, _))))"),
+    ("\\+ (X = 1, X = 2)", "findall(x, (X = 1, X = 2), [])"),
+    ("\\+ (_, _)", "findall(_, (_, _), _)"),
+]
+HELPER_SWAPS = [("forall(C, A) :- \\+ (C, \\+ A).",
+                 "forall(C, A) :- findall(A, C, As), maplist(call, As).")]
+
 
 @pytest.mark.parametrize("suffix", [".pl", ".clausal"])
 def test_qualifiers_spellings_and_meta_arguments_are_kept(native, ans,
@@ -830,8 +889,11 @@ def test_qualifiers_spellings_and_meta_arguments_are_kept(native, ans,
     for name, text in HELPERS.items():
         sys.modules.pop(name, None)     # a helper of the other suffix
         native._names.append(name)      # dropped again at teardown
-        (native.tmp / (name + suffix)).write_text(text, encoding="utf-8")
-    mod = native.load(f"l3_conj5_{suffix[1:]}", SRC5, suffix=suffix)
+        (native.tmp / (name + suffix)).write_text(
+            _src(text, HELPER_SWAPS if name == "qh_forall" else [], suffix),
+            encoding="utf-8")
+    mod = native.load(f"l3_conj5_{suffix[1:]}", _src(SRC5, SRC5_SWAPS, suffix),
+                      suffix=suffix)
     got = {row: ans(mod, row) for row, _ in ROWS5}
     assert got == {row: [want] for row, want in ROWS5}
 
@@ -957,12 +1019,20 @@ VG_ROWS = [
 ]
 
 
-def _vg_source() -> str:
+#: Clausal Prolog refuses \\+/once/forall from 2.0 (operator ruling
+#: 2026-11-28): its copy has no c(3)/c(5), the variable goal under \\+, so
+#: no row finds them there (a \\+ PATTERN is data and still loads).
+VG_NAF_IDS = (3, 5)
+
+
+def _vg_source(suffix: str = ".pl") -> str:
+    clauses = VG_CLAUSES if suffix == ".pl" else [
+        c for k, c in enumerate(VG_CLAUSES, 1) if k not in VG_NAF_IDS]
     lines = ["foo.", "bar."]
     for k, (head, body, _want) in enumerate(VG_ROWS, 1):
         ck = f"c{k}"
         lines.append(f":- dynamic({ck}/2).")
-        lines += [c.replace("c(", ck + "(", 1) for c in VG_CLAUSES]
+        lines += [c.replace("c(", ck + "(", 1) for c in clauses]
         h = head.replace("c(", ck + "(", 1)
         lines.append(f"r{k}(M, L) :- findall(N, clause({h}, {body}), M), "
                      f"findall(N, retract(({h} :- {body})), L).")
@@ -973,11 +1043,13 @@ def _vg_source() -> str:
 def test_a_variable_goal_is_stored_as_call(native, ans, suffix):
     """All 24 rows, both surfaces: clause/2 and retract agree with Scryer,
     clause for clause and in order."""
-    mod = native.load(f"l3_conj_vg_{suffix[1:]}", _vg_source(),
+    mod = native.load(f"l3_conj_vg_{suffix[1:]}", _vg_source(suffix),
                       suffix=suffix)
     got = {k: ans(mod, f"r{k}", 2)
            for k in range(1, len(VG_ROWS) + 1)}
-    want = {k: [(ids, ids)] for k, (_h, _b, ids) in enumerate(VG_ROWS, 1)}
+    drop = () if suffix == ".pl" else VG_NAF_IDS
+    want = {k: [([i for i in ids if i not in drop],) * 2]
+            for k, (_h, _b, ids) in enumerate(VG_ROWS, 1)}
     assert got == want
 
 

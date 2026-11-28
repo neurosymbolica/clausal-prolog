@@ -1,9 +1,10 @@
 """Slice 1, refusals: ``!``, ``->``, ``*->`` (and ``;`` with a ``->`` left
 branch) are refused by design on the Clausal Prolog surface (``.clausal``) --
 Clausal is cut-free with no committed choice, forever -- and so is anything ISO
-says is not a clause.  Each refusal is an import-time ``SyntaxError`` citing
-the ruling and naming the file's line; the module does not import.  The same
-shapes as DATA load fine.
+says is not a clause.  From 2.0 ``\\+``, ``once/1`` and ``forall/2`` are
+refused there too (operator ruling 2026-11-28).  Each refusal is an
+import-time ``SyntaxError`` citing the ruling and naming the file's line; the
+module does not import.  The same shapes as DATA load fine.
 
 The refusal of ``!`` and ``->`` is a property of the SURFACE: a ``.pl`` file
 runs them with ISO 7.8 semantics (every expected answer below measured on
@@ -46,11 +47,56 @@ def _refused(native, name, body, what, suffix):
     assert name not in sys.modules
 
 
-@pytest.mark.parametrize("name, body, what", CUT_ROWS + SOFT_ROWS)
+# ``\+ !`` is refused there for its ``\+`` first (NON_MONOTONE_ROWS).
+@pytest.mark.parametrize("name, body, what",
+                         [r for r in CUT_ROWS if r[0] != "r_notcut"]
+                         + SOFT_ROWS)
 def test_the_cut_family_is_refused_with_the_ruling_and_the_line(
         native, name, body, what):
     """On the Clausal Prolog surface the whole family is refused."""
     _refused(native, name + "_cl", body, what, ".clausal")
+
+
+# Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+# 2026-11-28): written in a clause body or in a goal argument lowered at
+# load, each is an import-time SyntaxError naming the line; a ``.pl`` file
+# runs them as ISO (test_the_non_monotone_controls_run_in_a_pl_file).
+NOT_PROVIDED = "is not provided in Clausal Prolog"
+NON_MONOTONE_ROWS = [
+    ("r_naf", "p(X) :- q(X), \\+ X = 2.", "`\\+` (negation as failure)"),
+    ("r_once", "p(X) :- once(q(X)).", "`once/1` (committed choice)"),
+    ("r_forall", "p(X) :- X = ok, forall(q(Y), Y > 0).",
+     "`forall/2` (negation as failure)"),
+    ("r_findonce", "p(L) :- findall(X, once(q(X)), L).",
+     "`once/1` (committed choice)"),
+    ("r_notcut", "p(X) :- q(X), \\+ !.", "`\\+` (negation as failure)"),
+]
+
+
+@pytest.mark.parametrize("name, body, what", NON_MONOTONE_ROWS)
+def test_the_non_monotone_controls_are_refused_on_the_clausal_surface(
+        native, name, body, what):
+    with pytest.raises(SyntaxError) as ei:
+        native.load(name + "_cl", "q(1).\n\n" + body + "\n",
+                    suffix=".clausal")
+    msg = str(ei.value)
+    assert what in msg and NOT_PROVIDED in msg, msg
+    assert f"{name}_cl.clausal:3" in msg and ei.value.lineno == 3, msg
+    assert name + "_cl" not in sys.modules
+
+
+#: findall(X, p(X), R) over ``q(1). q(2).`` and the row's body, as ISO.
+NON_MONOTONE_PL_ANSWERS = {
+    "r_naf": [1], "r_once": [1], "r_forall": ["ok"], "r_findonce": [[1]],
+    "r_notcut": [],
+}
+
+
+@pytest.mark.parametrize("name, body, what", NON_MONOTONE_ROWS)
+def test_the_non_monotone_controls_run_in_a_pl_file(native, ans, name, body,
+                                                    what):
+    mod = native.load(name + "_pl", "q(1).\nq(2).\n" + body + "\n")
+    assert ans(mod, "p") == NON_MONOTONE_PL_ANSWERS[name]
 
 
 @pytest.mark.parametrize("name, body, what", SOFT_ROWS)
@@ -129,3 +175,21 @@ def test_counting_mode_lowers_cut_in_a_pl_file():
                            source=COUNT_SRC, filename="c.pl")
     assert (st["read"], st["lowered"], st["refused"]) == (5, 4, 1), st
     assert [m.split(":")[1] for m in st["refusals"]] == ["4"]
+
+
+# A control inside a call/1 argument is a goal built at run time: there the
+# refusal is the goal compiler's existence error (operator ruling 2026-11-28).
+@pytest.mark.parametrize("name, body, pi", [
+    ("r_rt_naf", "p(X) :- G = (q(X), \\+ X = 1), call(G).", ("\\+", 1)),
+    ("r_rt_once", "p(X) :- G = once(q(X)), call(G).", ("once", 1)),
+    ("r_rt_forall", "p(X) :- call(forall(q(X), true)).", ("forall", 2)),
+])
+def test_a_meta_called_non_monotone_control_is_an_existence_error(
+        native, ans, name, body, pi):
+    from clausal.logic.exceptions import LogicException
+    mod = native.load(name,
+                      "q(1).\nq(2).\n" + body + "\n", suffix=".clausal")
+    with pytest.raises(LogicException) as ei:
+        ans(mod, "p")
+    assert ei.value.term[1] == ("existence_error", "procedure",
+                                ("/",) + pi), ei.value.term

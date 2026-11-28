@@ -68,14 +68,16 @@ app(G) :- call(G).
 """
 
 #: A runner: each route as a clause taking the term from Python, in the
-#: three surfaces.
+#: three surfaces.  ``rnot/1`` is ``findall(x, call(G), [])``, not
+#: ``\+ call(G)``: Clausal Prolog refuses \+/once/forall from 2.0
+#: (operator ruling 2026-11-28).
 _RUN_PROLOG = """:- module({m}, [rc/1, rc/2, rmap/2, rfind/2, rnot/1,
                      ra/1, rr/1, rra/1, rcl/2, rph/2]).
 rc(G) :- call(G).
 rc(G, X) :- call(G, X).
 rmap(G, L) :- maplist(G, L).
 rfind(G, L) :- findall(G, call(G), L).
-rnot(G) :- \\+ call(G).
+rnot(G) :- findall(x, call(G), []).
 ra(C) :- assertz(C).
 rr(C) :- retract(C).
 rra(H) :- retractall(H).
@@ -254,21 +256,25 @@ def test_route2_a_written_qualified_call_is_refused(tree, pl_first):
         ("permission_error", "access", "prolog_module", "dgw_pl")]
 
 
+#: Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+#: 2026-11-28), so the rows that nested the goal in them nest it in
+#: findall/3 with an empty list (the negation), aggregate_all/3 and catch/3.
 _NESTED = {
     "findall written": "findall(X, dgc_pl:p(X), L), R = L",
     "findall of a variable goal": "G = dgc_pl:p(X), findall(X, G, R)",
-    "negation": "\\+ dgc_pl:p(3), R = x",
+    "findall for no answer": "findall(x, dgc_pl:p(3), []), R = x",
     "disjunction": "( fail ; dgc_pl:p(1) ), R = x",
-    "forall": "forall(dgc_pl:p(X), integer(X)), R = x",
-    "once": "once(dgc_pl:p(_)), R = x",
+    "aggregate_all": "aggregate_all(count, dgc_pl:p(_), R)",
+    "catch": "catch(dgc_pl:p(_), foo, true), R = x",
     "two levels inside call/1": (
-        "G = dgc_pl:p(_), call((true, (fail ; \\+ \\+ G))), R = x"),
+        "G = dgc_pl:p(_), "
+        "call((true, (fail ; findall(x, G, [_|_])))), R = x"),
 }
 
 
 @pytest.mark.parametrize("case", sorted(_NESTED))
 def test_route2_inside_control_constructs(tree, case):
-    """A qualified goal under findall/forall/once/\\+/; -- written, or a
+    """A qualified goal under findall/aggregate_all/catch/; -- written, or a
     variable bound at run time -- is refused like a bare one."""
     _lib(tree, ".pl", "dgc_pl")
     tree.write("dgc_cp.clausal", ":- module(dgc_cp, [t/1]).\n"
