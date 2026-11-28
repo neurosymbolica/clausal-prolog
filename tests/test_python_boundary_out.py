@@ -13,9 +13,9 @@ is `to_python(T)`; a comparison is against a `--`-wrapped term.  The only
 copy ever made is a SNAPSHOT of a value the engine would unbind again on
 backtracking (tests/test_dumb_seam_raw_out.py::TestSnapshot).
 
-The IN direction (`++`) keeps its meaning — a plain `str` is the atom — and
-the LEAK RULE stays: an `atom` instance handed back through `++` is
-normalised to a plain `str`, so no term ever holds one.
+The IN direction (`++`) keeps its meaning — a plain `str` is the atom.  (The
+boundary class `clausal.logic.atoms.atom`, and the leak rule that stripped
+it, were removed in 2.0: operator ruling 2026-11-28.)
 """
 import os
 import tempfile
@@ -23,7 +23,7 @@ import tempfile
 import pytest
 
 from clausal.import_hook import _load_module
-from clausal.logic.atoms import atom, is_atom
+from clausal.logic.atoms import is_atom
 from clausal.logic.cells import chars, is_chars
 from clausal.terms import DictTerm
 
@@ -60,7 +60,7 @@ class TestAnAtomComesOutAsTheStr:
         ))
         v, kind = m.go()
         assert v == 'permitted' and kind == 'str', kind
-        assert is_atom(v) and not isinstance(v, atom), "the atom IS the plain str; no tag"
+        assert is_atom(v) and type(v) is str, "the atom IS the plain str; no tag"
 
     def test_atoms_nested_in_a_compound(self):
         m = _load("_out_b", RB.format(name="_out_b") + (
@@ -109,8 +109,9 @@ class TestAStringComesOutAsTheCarrier:
         assert py == {'k': 'text'} and type(py['k']) is str
 
 
-class TestTheLeakRule:
-    """`atom` must never reach term space, whichever door a value enters by."""
+class TestRoundTrips:
+    """What `--` hands out goes back in through `++` unchanged, whichever
+    door it enters by: the atom IS the str, the string IS its carrier."""
 
     def test_an_exported_atom_fed_back_through_the_escape_round_trips(self):
         """The local is LOWER CASE deliberately.  Written `++X` on an ALL_CAPS
@@ -142,14 +143,6 @@ class TestTheLeakRule:
             "    return None\n"
         ))
         assert m.go() == 'round-trip'
-
-    def test_wrap_text_normalises_an_atom_to_plain_str(self):
-        from clausal.logic.to_python import wrap_text
-        from clausal.lint_warnings import ClausalAtomClassDeprecationWarning
-        with pytest.warns(ClausalAtomClassDeprecationWarning):   # the class is deprecated (step (f)); the strip still works
-            tagged = atom('permitted')
-        out = wrap_text(tagged)
-        assert type(out) is str and is_atom(out)
 
     def test_wrap_text_leaves_a_plain_str_alone(self):
         from clausal.logic.to_python import wrap_text

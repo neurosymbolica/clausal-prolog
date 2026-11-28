@@ -200,11 +200,23 @@ def test_a_scalar_subclass_is_not_on_the_fast_path_and_crosses_unchanged():
     class E(enum.IntEnum):
         A = 1
     assert to_python(E.A) is E.A
-    from clausal.logic.atoms import atom
-    from clausal.lint_warnings import ClausalAtomClassDeprecationWarning
-    with pytest.warns(ClausalAtomClassDeprecationWarning):   # deprecated (step (f)); still crosses untouched
-        a = atom("x")
-    assert to_python(a) is a           # a boundary tag crosses OUT untouched
+    class S(str):
+        pass
+    s = S("x")
+    assert to_python(s) is s           # a str SUBCLASS is not the atom fast path: it crosses untouched
+
+
+def test_every_term_container_type_converts():
+    """One list (TERM_CONTAINER_TYPES) drives map_term and the to_python arms;
+    each entry converts a carrier inside it, so the two cannot drift."""
+    from clausal.logic.to_python import TERM_CONTAINER_TYPES
+    c = chars("t")
+    samples = {tuple: ("f", c), list: [c], dict: {"k": c}, DictTerm: DictTerm({"k": c}),
+               SetTerm: SetTerm({c}), set: {c}, frozenset: frozenset({c})}
+    assert set(samples) == set(TERM_CONTAINER_TYPES)
+    for t, sample in samples.items():
+        out = to_python(sample)
+        assert "$chars" not in repr(out), t
 
 
 def test_the_carrier_is_tested_before_the_generic_tuple_arm():

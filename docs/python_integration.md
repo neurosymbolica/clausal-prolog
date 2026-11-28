@@ -752,7 +752,7 @@ string comes out as the carrier, and `++` passes it in unchanged, so
 2026-09-21 design that tagged atoms on the way out and read a plain `str` as
 text on the way in was superseded by the dumb seam on 2026-09-26.)
 
-#### Deprecated: the `atom` boundary class
+#### Removed in 2.0: the `atom` boundary class
 
 `clausal.logic.atoms.atom` — the `str` subclass that tagged a value as an
 atom under the 2026-09-21 design — is **deprecated** as of 2026-09-27 and is

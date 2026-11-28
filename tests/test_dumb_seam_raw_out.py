@@ -312,6 +312,27 @@ class TestSnapshot:
         assert not _probe_var_free(list(range(600)), budget=512), "budget exhausted is not proven"
         assert not _probe_var_free(DictTerm({"k": Var()}))
 
+    def test_the_probe_terminates_on_a_cycle(self):
+        """A cyclic term (unify without the occurs check builds one on
+        purpose) is walked once by id, never until the stack gives out."""
+        from clausal.logic.seam import _probe_var_free
+        from clausal.logic.variables import Var
+        cyc = ["c"]; cyc.append(cyc)
+        assert _probe_var_free(cyc) is True        # no Var reachable, walked once
+        cycv = ["c", Var()]; cycv.append(cycv)
+        assert _probe_var_free(cycv) is False
+
+    def test_a_dag_is_certified_within_budget_and_a_shared_node_entered_once(self):
+        """The budget counts pops (each reference to the shared node is one
+        pop), the visited table stops it being ENTERED again: 100 references
+        = 1 + 100 + 100 pops, under the budget, and the shared node's own
+        child is pushed once."""
+        from clausal.logic.seam import _probe_var_free
+        shared = ("s", ("t", 1))
+        dag = tuple((shared,) for _ in range(100))
+        assert _probe_var_free(dag, budget=512)
+        assert not _probe_var_free(dag, budget=150), "and the budget is honest: pops are counted"
+
 
 def test_the_constant_registry_dies_with_the_code_object():
     """LEAK-FREE: an entry lives exactly as long as the code object that owns

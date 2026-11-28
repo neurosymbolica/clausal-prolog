@@ -82,10 +82,9 @@ type(v) is tuple and len(v) == 1     # RESERVED — not an atom, not a string
 ```
 
 `isinstance(v, atom)` with `clausal.logic.atoms.atom` — the 2026-09-21
-boundary class, deprecated 2026-09-27 and removed in 2.0 — is `False` for
-every value the engine hands out now; replace it with `is_atom(v)`.
-`tools/atom_class_census/census.py` finds those sites (see
-`docs/python_integration.md`).
+boundary class — was `False` for every value the engine hands out; the class
+itself is gone in 2.0 (importing it is an `ImportError`), so such a site now
+fails loudly. Replace it with `is_atom(v)`.
 
 And grep your own tree for the three shapes above before trusting a green run:
 an answers-only check cannot see shape 3, and it sees shape 1 only where the

@@ -20,7 +20,6 @@ Up: [../AGENTS.md](../AGENTS.md)
 
 | Path | Written for |
 |---|---|
-| `atom_class_census/census.py` | Remaining uses of the deprecated `atom` str-subclass (2026-09-27) |
 | `atom_export_predicate_census/census.py` | Modules hit by the atom-export / `name/0` warning (ruling 2026-09-26) |
 | `import_local_clash_census/census.py` | Modules hit by the import/local clash refusal (2026-09-26) |
 | `division_census/` | Whether exported programs divide unevenly under clpz `#=` ([README](division_census/README.md)) |

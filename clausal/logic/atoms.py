@@ -289,114 +289,20 @@ def as_dict_key(key):
     return key
 
 
-#: Call sites ``(filename, lineno)`` that have already been told ``atom`` is
-#: deprecated -- the once-per-call-site guard, kept here rather than left to
-#: the warnings registry so it is exactly-once regardless of the consumer's
-#: filters (the house pattern, as in ``compiler_v2._warn_strict_atoms_deprecated``).
-_atom_class_warned_sites: set = set()
-
-_ATOM_CLASS_DEPRECATION = (
-    "clausal.logic.atoms.atom is deprecated (dumb seam, 2026-09-27) and is "
-    "removed in 2.0. An atom IS a plain str: write 'x', not atom('x'). Test "
-    "for an atom with `type(v) is str` or clausal.logic.atoms.is_atom(v) -- "
-    "NOT isinstance(v, atom), which is False for every value the engine hands "
-    "out. Compare an answer with the str itself or with a `--`-wrapped term "
-    "(V == --result(permitted, ...)); use clausal.to_python(V) for a Python "
-    "value. See docs/python_integration.md. (Shown once per call site.)")
-
-
-def _warn_atom_class_deprecated() -> None:
-    """Emit :class:`ClausalAtomClassDeprecationWarning` for the code that
-    constructed an ``atom`` -- the caller of ``atom.__new__`` -- once per
-    (file, line).  A construction from C (unpickling) is attributed to the
-    nearest Python frame, the ``pickle.loads`` caller."""
-    try:
-        f = sys._getframe(2)             # 0: here, 1: atom.__new__, 2: the constructing code
-    except ValueError:                   # no Python caller at all
-        site = None
-    else:
-        site = (f.f_code.co_filename, f.f_lineno)
-    if site in _atom_class_warned_sites:
-        return
-    _atom_class_warned_sites.add(site)
-    import warnings
-    from clausal.lint_warnings import ClausalAtomClassDeprecationWarning
-    warnings.warn(_ATOM_CLASS_DEPRECATION, ClausalAtomClassDeprecationWarning,
-                  stacklevel=3)
-
-
-class atom(str):
-    """DEPRECATED (2026-09-27, dumb seam step (f); removed in 2.0).  An atom IS
-    the plain ``str``: write ``'x'``, test with ``type(v) is str`` /
-    :func:`is_atom`.  Constructing one emits
-    ``clausal.lint_warnings.ClausalAtomClassDeprecationWarning`` once per call
-    site; the class, its equality, hashing, interning and pickling are
-    otherwise unchanged, and the engine still strips an instance to its
-    ``str`` at every Python entry (the LEAK RULE, ``to_python.strip_atom_tags``
-    / ``wrap_text``).  The engine itself never constructs one.
-
-    An atom at the PYTHON BOUNDARY: a ``str`` that is TAGGED as an atom.
-
-    Spec: ``implementation_plans/superpowers/specs/2026-09-21-python-boundary-atom-and-string-
-    design.md``, ruled by the operator 2026-09-21, amended the same day to the
-    ADVISORY form.
-
-    In clausal source, quote style says which you mean — ``an_atom`` and
-    ``'quoted atom'`` are atoms, ``"text"`` is a string.  Python has ONE string
-    form, so a value crossing ``++`` cannot be told apart lexically and is told
-    apart by TYPE instead.  This class is the missing lexical form.  It is
-    spelled lower case because it is a Python class at the same level as
-    ``str``.
-
-    ADVISORY, NOT STRICT.  ``atom('a') == 'a'`` is TRUE, and deliberately so.
-    The discriminator is the TYPE::
-
-        isinstance(value, atom)     # this is an atom
-        type(value) is str          # this is text
-
-    Equality is left alone because ``==`` is not the mechanism: ``++`` reads
-    the type, so a strict ``__eq__`` would buy nothing for the round trip and
-    would cost every downstream comparison of an atom against a plain string
-    literal — measured at 1007 sites across the downstream
-    bodies, each silently flipping True to False.  Introducing a comparison
-    that quietly changes its answer is the exact defect class this whole
-    boundary exists to remove, so the strict form was rejected.
-
-    THE TAG IS A HINT AND IT IS FRAGILE.  It survives being stored and moved —
-    a dict value or key, a list, a tuple, ``sorted``, a function argument — and
-    it is LOST by anything that builds a new string: ``.upper()``, a slice, an
-    f-string, ``''.join``, ``+``, ``str()``.  That is a property of subclassing
-    ``str`` and NOT a cost of being advisory: a strict class loses the tag in
-    exactly the same places.  Derive a new spelling and you have text; tag it
-    again with ``atom(...)`` if you meant an atom.
-
-    INTERNED, so ``atom('a') is atom('a')`` and identity tests work — the same
-    discipline the engine already applies to atom spellings.  The table is
-    permanent, which bounds it by the program's atom set rather than by its
-    running time.
-
-    NOT A TERM, AND ``is_atom`` SAYS SO.  ``is_atom`` is ``type(term) is str``,
-    which is False for an instance of this class.  That is deliberate: ``atom``
-    lives only at the boundary, ``++`` normalises it to a plain ``str`` on the
-    way in, and no term ever holds one.  A leaked instance is therefore
-    INVISIBLE to ``is_atom`` rather than silently accepted, which is what makes
-    the leak detectable.  A class named ``atom`` for which ``is_atom`` answers
-    False reads oddly for exactly one good reason: ``is_atom`` asks whether a
-    TERM is an atom, and this is not a term.
-    """
-
-    __slots__ = ()
-    _interned: dict = {}
-
-    def __new__(cls, spelling: str):
-        _warn_atom_class_deprecated()    # step (f): user code only; the engine never constructs one
-        got = cls._interned.get(spelling)
-        if got is None:
-            got = cls._interned[spelling] = str.__new__(cls, spelling)
-        return got
-
-    def __repr__(self) -> str:
-        return f"atom({str.__repr__(self)})"
+def __getattr__(name: str):
+    """``clausal.logic.atoms.atom``, the boundary class, was removed in 2.0
+    (deprecated 2026-09-27, dumb seam step (f); operator ruling 2026-11-28):
+    a read of the name says so instead of the bare "no attribute"."""
+    if name == "atom":
+        raise AttributeError(
+            "clausal.logic.atoms.atom (the boundary str subclass) was removed "
+            "in 2.0. An atom IS a plain str: write 'x', not atom('x'). Test "
+            "for an atom with `type(v) is str` or clausal.logic.atoms.is_atom(v); "
+            "compare an answer with the str itself or with a `--`-wrapped term "
+            "(V == --result(permitted, ...)); use clausal.to_python(V) for a "
+            "Python value. The builtin atom/1 goal is `from clausal import "
+            "atom`. See docs/python_integration.md.")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 # ── The truth atoms ───────────────────────────────────────────────────────────

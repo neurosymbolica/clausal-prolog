@@ -36,7 +36,7 @@ import copy
 
 from clausal.logic.atoms import (
     crossing_value as _crossing_value,
-    is_atom as _term_is_atom, spelling as _atom_spelling, atom, as_dict_key as _as_dict_key)
+    is_atom as _term_is_atom, spelling as _atom_spelling, as_dict_key as _as_dict_key)
 from clausal.logic.cells import chars, is_chars, chars_text, TUPLE_TAG  # stage 1: the chars carrier
 from clausal.logic.python_terms import FROM_TERM as _FROM_TERM  # the ONE registry (no cycle: python_terms never imports this module)
 from clausal.logic.variables import deref, walk
@@ -45,7 +45,7 @@ from clausal.terms import (
 from clausal.logic.predicate import is_term_instance, term_field_names
 from clausal.pythonic_ast.nodes import Node as _Node
 
-__all__ = ["to_python", "unwrap_atom", "strip_atom_tags", "has_atom_tag",
+__all__ = ["to_python", "unwrap_atom", "wrap_text",
            "term_children", "map_term", "TERM_CONTAINER_TYPES"]
 
 
@@ -315,150 +315,13 @@ def wrap_text(val):
     spec 2026-09-18): a Python ``str`` a ``++`` escape or an f-string hands
     back is TEXT, and text is the chars carrier.  Top level only, the mirror
     of :func:`unwrap_atom`'s one-level outbound rule -- a container crosses
-    raw.  Stage 2 makes a bare str the ATOM and this becomes identity for a
-    plain ``str``.
-
-    THE LEAK RULE (boundary spec 2026-09-21): an ``atom`` INSTANCE handed back
-    here is normalised to a plain ``str``.  ``atom`` is a boundary type — it
-    exists so ``--`` can tell Python which it has — and ``is_atom`` is
-    ``type(term) is str``, so an instance that reached term space would be
-    INVISIBLE to it.  ``--`` now hands atoms out tagged, so an author who feeds
-    one straight back through ``++`` is the ordinary round trip, not a misuse:
-    this is where it becomes a term again.
-
-    What a plain ``str`` MEANS here is unchanged and is step 4's question."""
-    if type(val) is atom:
-        return str.__str__(val)        # the LEAK RULE: a boundary tag never enters a term
-    return val                         # STAGE 2: a str a thunk hands back IS the atom (identity)
-
-
-def has_atom_tag(val) -> bool:
-    """True iff an ``atom`` INSTANCE is reachable from *val* through the term
-    containers.  ITERATIVE (a cons-like goal thousands of levels deep must
-    not raise RecursionError at solve()), read-only: the cheap scan every
-    Python entry runs before deciding whether the rebuild is needed at all.
-
-    CYCLE-SAFE: a container is entered once, by id, and a reference to it
-    is kept for the scan so a computed child (a property that returns a
-    fresh container) cannot die and hand its id to a later one.  A cyclic
-    term -- the engine builds one on purpose in unify without the occurs
-    check, and the adversarial tests hand such goals to solve() -- otherwise
-    grew the walk's stack without bound until the OOM killer took the
-    process (the gate died twice at the same test, 2026-09-26).  A
-    pythonic_ast Node (a rewriter-built goal) is a leaf: it is code, and its
-    ``++`` values already passed through wrap_text, so a goal-position seam
-    pays one type test here, not a walk of its tree."""
-    stack = [val]
-    seen: dict = {}          # id -> the container: a reference is KEPT, so no id can be reused mid-scan
-    while stack:
-        v = stack.pop()
-        if type(v) is atom:
-            return True
-        if isinstance(v, _Node):
-            continue         # a rewriter goal is code, not data; its ++ values passed wrap_text
-        children = term_children(v)
-        if children:
-            key = id(v)
-            if key in seen:
-                continue
-            seen[key] = v
-            stack.extend(children)
-    return False
-
-
-def strip_atom_tags(val):
-    """*val* with every ``atom`` INSTANCE -- at any depth of any term
-    container (TERM_CONTAINER_TYPES, via map_term) -- replaced by the plain
-    ``str`` it tags.  THE LEAK RULE, deep.
-
-    ``wrap_text`` applies the rule to a ``++`` value, one level.  The doors
-    it never sees are a seam's bare-name lookup (``seam.build``) and a Python
-    caller's goal/arguments at ``solve``/``call`` (and so ``once``, ``query``,
-    ``each``); both call this (dumb seam step (d), 2026-09-26).  Returns the
-    SAME OBJECT when nothing needed changing; callers on a hot path run
-    :func:`has_atom_tag` first, so the rebuild only ever runs on a value
-    that holds a tag.
-
-    ONLY A SUBTREE THAT HOLDS A TAG IS REBUILT (roborev 257): one linear,
-    cycle-safe pass (:func:`_tag_reachability`) marks every container from
-    which a tag is reachable; every other subtree -- an unrelated cyclic
-    answer beside a tag, a big untagged list -- is handed back by identity
-    without being entered.  A CYCLE that itself holds a tag cannot be
-    rebuilt (an immutable cycle has no first element to build) and is
-    refused with a ``TypeError``."""
-    if type(val) is atom:
-        return str.__str__(val)
-    reach = _tag_reachability(val)
-    if not reach:
-        return val
-    return _strip(val, reach, set(), {})
-
-
-def _tag_reachability(root) -> dict:
-    """``{id(container): container}`` for every container reachable from
-    *root* from which an ``atom`` instance is reachable.  Linear: one
-    iterative DFS records containers, their parent links and which hold a
-    tag directly; one reverse BFS from those propagates "holds a tag" to
-    every ancestor.  Cycle-safe by construction (ids, references kept)."""
-    nodes: dict = {}          # id -> container (kept alive for the pass)
-    parents: dict = {}        # id -> [parent ids]
-    direct: list = []         # ids of containers with a tag as a direct child
-    stack = [(root, None)]
-    while stack:
-        v, parent = stack.pop()
-        if type(v) is atom:
-            if parent is not None:
-                direct.append(parent)
-            continue
-        if isinstance(v, _Node):
-            continue
-        children = term_children(v)
-        if not children:
-            continue
-        key = id(v)
-        if parent is not None:
-            parents.setdefault(key, []).append(parent)
-        if key in nodes:
-            continue
-        nodes[key] = v
-        for c in children:
-            stack.append((c, key))
-    reach: dict = {}
-    todo = list(direct)
-    while todo:
-        key = todo.pop()
-        if key in reach:
-            continue
-        reach[key] = nodes[key]
-        todo.extend(parents.get(key, ()))
-    return reach
-
-
-def _strip(val, reach: dict, active: set, done: dict):
-    """Rebuild *val* with its tags stripped.  *done* memoises by id for the
-    one call, so a tagged subterm SHARED by several paths is rebuilt once
-    and the result keeps the sharing (roborev on 3ee9c7d6: without it a
-    tagged DAG with nested sharing took exponential time).  *reach* keeps
-    every container alive for the call, so an id cannot be reused."""
-    if type(val) is atom:
-        return str.__str__(val)
-    key = id(val)
-    if key not in reach:
-        return val                    # no tag below: by identity, not entered
-    if key in done:
-        return done[key]
-    if key in active:
-        raise TypeError(
-            "the goal holds a boundary `atom` inside a CYCLIC term; a cyclic "
-            "term cannot be rebuilt -- build it from plain str atoms (the atom "
-            "IS the str) or break the cycle")
-    active.add(key)
-    try:
-        out = map_term(val, lambda v: _strip(v, reach, active, done))
-    finally:
-        active.discard(key)
-    done[key] = out
-    return out
+    raw.  Stage 2 made a bare str the ATOM, so this is the identity: a str a
+    thunk hands back IS the atom.  (Until 2.0 it also stripped an instance of
+    the boundary class ``clausal.logic.atoms.atom`` to its str -- the LEAK
+    RULE of the 2026-09-21 boundary spec; the class is gone, operator ruling
+    2026-11-28.)  Still the injected runtime name, so a lowering that binds
+    it keeps working."""
+    return val
 
 
 def unwrap_atom(val):

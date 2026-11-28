@@ -36,7 +36,6 @@ from clausal.pythonic_ast.nodes import Call, LoadAttr, LoadName, Node
 from clausal.terms import PyThunk, Var
 from clausal.logic.cells import QUALIFIED_GOAL_FUNCTOR
 from clausal.logic.atoms import is_atom, is_mangled
-from clausal.logic.to_python import strip_atom_tags as _strip_atom_tags
 from clausal.logic.cells import is_compiled_constant
 
 
@@ -234,11 +233,9 @@ def seam_term(node: Any, module_globals: dict, loose: bool = False) -> Any:
             if ("." not in term.name
                     and _is_unshadowed_builtin_name(term.name, module_globals)):
                 return sys.intern(term.name)
-            # THE LEAK RULE at the bare-name door (step (d)): a module global
-            # bound to an exported ``atom`` enters as the plain str.
-            return _strip_atom_tags(lookup(term.name))
+            return lookup(term.name)
         if isinstance(term, LoadAttr):
-            return _strip_atom_tags(lookup(dotted(term)))
+            return lookup(dotted(term))
         if isinstance(term, list):
             return [build(e) for e in term]
         if isinstance(term, tuple):

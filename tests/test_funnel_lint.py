@@ -137,7 +137,9 @@ ALLOWLIST: tuple[AllowEntry, ...] = (
     AllowEntry("clausal/logic/tabling.py", (396, 443),
                "plan exclusion #2: _normalize_for_key_py, C-twin byte parity"),
     # 3. the five synced walkers (Python arms only; C arms aren't .py).
-    AllowEntry("clausal/logic/solve.py", (58, 122),
+    # (57-121 since 2026-11-28: the import of the atom-class leak strips above
+    #  it went with the class, Clausal Prolog 2.0.)
+    AllowEntry("clausal/logic/solve.py", (57, 121),
                "plan exclusion #3: _deref_walk_py, synced with its C arm"),
     AllowEntry("clausal/logic/builtins/inspection.py", (22, 91),
                "plan exclusion #3: _copy_term_py, synced with its C arm"),

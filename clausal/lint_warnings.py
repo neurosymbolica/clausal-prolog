@@ -1,9 +1,8 @@
 """Warning classes for Clausal's load-time lints.
 
 Kept in a module with no imports so that a layer which only needs to *raise*
-one of these — ``clausal.modules.units`` warning about a deprecated unit
-spelling from plain Python — does not pull the seam rewriter
-(``clausal.templating.term_rewriting``) in to do it.  The rewriter re-exports
+one of these from plain Python — a ``py.*`` adapter, say — does not pull the
+seam rewriter (``clausal.templating.term_rewriting``) in to do it.  The rewriter re-exports
 them, so ``from clausal.templating.term_rewriting import ClausalLintWarning``
 keeps working.
 """
@@ -242,30 +241,6 @@ class ClausalRetiredQuasiQuoteWarning(ClausalDeprecatedSpellingWarning):
     """
 
 
-class ClausalAtomClassDeprecationWarning(ClausalLintWarning):
-    """Constructing the boundary class ``clausal.logic.atoms.atom`` (a ``str``
-    subclass).  Deprecated 2026-09-27 (dumb seam, step (f)); removed in 2.0.
-
-    Under the dumb seam an atom IS the plain ``str`` and nothing the engine
-    hands out is an ``atom`` instance any more, so the class only ever comes
-    from user code.  Write ``'x'`` for the atom ``x``; test with
-    ``type(v) is str`` or ``clausal.logic.atoms.is_atom(v)`` -- an
-    ``isinstance(v, atom)`` test is now simply False for every answer.
-
-    VISIBLE BY DEFAULT (operator ruling 2026-09-27): a ``UserWarning``
-    through ``ClausalLintWarning``, the same base as
-    ``ClausalDeprecatedSpellingWarning`` and for the same reason -- a
-    ``DeprecationWarning`` is silenced by default outside ``__main__``, and
-    a deprecation nobody sees is no notice at all.  Suppress it the way the
-    other lints are suppressed: ``warnings.filterwarnings`` on this class.
-    Emitted
-    once per CALL SITE (file, line), guarded in ``clausal.logic.atoms`` rather
-    than by the warnings registry.  The engine's own leak strips test the
-    type and never construct, so they never emit it.  Not the builtin
-    ``atom/1`` (``from clausal import atom``), which is unaffected.
-    """
-
-
 class ClausalSeamTextCompareWarning(ClausalLintWarning):
     """A name bound by a goal-position ``--`` seam compared with a Python
     ``str`` LITERAL in the same function.
@@ -344,7 +319,7 @@ class ClausalPyRandomDeprecationWarning(ClausalLintWarning):
     generator state is the term ``rng(Seed, N)`` and every draw is a
     relation ``S0 -> S``.  ``py.random`` keeps working until it is removed.
 
-    VISIBLE BY DEFAULT, like ``ClausalAtomClassDeprecationWarning`` and for
+    VISIBLE BY DEFAULT, like ``ClausalDeprecatedSpellingWarning`` and for
     the same reason (a ``DeprecationWarning`` is silenced outside
     ``__main__``).  Emitted ONCE PER PROCESS, on the first call of any
     ``py.random`` predicate, guarded in ``clausal.modules.py.random`` rather
