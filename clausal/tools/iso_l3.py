@@ -735,11 +735,10 @@ class _ClauseLowering:
                 return _node("Or", left=self.goal(args[0], spans[0]),
                              right=self.goal(args[1], spans[1]),
                              position=_pos_expr(pos))
-            if (not self._cut_allowed and (name, len(args)) in _REFUSED_NON_MONOTONE):
-                from clausal.logic.builtins.call_body import NON_MONOTONE_ADVICE  # noqa: PLC0415
-                raise LoweringRefused(
-                    f"{_REFUSED_NON_MONOTONE[(name, len(args))]} is not provided in Clausal "
-                    f"Prolog; {NON_MONOTONE_ADVICE}", _top_span(sp))
+            if (self._refuses_non_monotone((name, len(args)))
+                    and (name, len(args)) not in DEFINABLE_SPECIAL_FORMS
+                    and not self._imports(name)):
+                raise self._non_monotone_refusal((name, len(args)), sp)
             if name == "\\+" and len(args) == 1:
                 # ISO 8.15.1: \+ is a predicate, true iff call(Term) fails --
                 # its argument is converted when it runs (``_meta_goal``).
@@ -871,6 +870,23 @@ class _ClauseLowering:
             return None
         return self._aside(lambda: self._goal_args(name, args, spans))
 
+    def _refuses_non_monotone(self, key) -> bool:
+        """``\\+``/1, once/1 or forall/2 in a Clausal Prolog file (operator
+        ruling 2026-11-28; ``.pl`` keeps them)."""
+        return not self._cut_allowed and key in _REFUSED_NON_MONOTONE
+
+    def _imports(self, name) -> bool:
+        """True when *name* is an imported predicate's, not the special form's."""
+        remap = self._ctx.import_remap if self._ctx is not None else {}
+        return remap.get(name, name) != name
+
+    @staticmethod
+    def _non_monotone_refusal(key, sp) -> "LoweringRefused":
+        from clausal.logic.builtins.call_body import NON_MONOTONE_ADVICE  # noqa: PLC0415
+        return LoweringRefused(
+            f"{_REFUSED_NON_MONOTONE[key]} is not provided in Clausal Prolog; "
+            f"{NON_MONOTONE_ADVICE}", _top_span(sp) if sp is not None else None)
+
     def _own_form_args(self, key, args: tuple, spans: list) -> list:
         """The arguments of a goal of a special form a file may define
         (:data:`DEFINABLE_SPECIAL_FORMS`): whether the file defines it is
@@ -883,6 +899,17 @@ class _ClauseLowering:
         name = key[0]
         as_data = self._aside(
             lambda: self._goal_args(name, args, spans, imported=True))
+        if self._refuses_non_monotone(key):
+            # forall/2 as the special form is refused in Clausal Prolog
+            # (operator ruling 2026-11-28); a file that defines it calls its
+            # own predicate, so the refusal waits for _settle_own_forms.
+            if isinstance(as_data, LoweringRefused):
+                raise as_data
+            lowered = self._goal_args(name, args, spans, imported=True)
+            self._ctx.own_form_args[id(lowered)] = (
+                key, lowered, "data", self._non_monotone_refusal(key, spans[0] if spans else None),
+                as_data)
+            return lowered
         saved = self._state()
         try:
             lowered = as_goals = self._goal_args(name, args, spans)
@@ -1250,6 +1277,13 @@ class _ClauseLowering:
                     raise LoweringRefused(
                         f"{_REFUSED_CONTROL[g[0]]} is refused: {_CUT_FREE}",
                         _top_span(sp))
+                # \+ and once/1 visible here are refused as in a body; a
+                # forall/2 a file may define is left to the run-time refusal.
+                key = (g[0], len(g) - 1)
+                if (self._refuses_non_monotone(key)
+                        and key not in DEFINABLE_SPECIAL_FORMS
+                        and not self._imports(g[0])):
+                    raise self._non_monotone_refusal(key, sp)
                 if g[0] in (",", ";") and len(g) == 3 or g[0] == "\\+" and len(g) == 2:
                     stack.extend(reversed(
                         list(zip(g[1:], _arg_spans(sp, len(g) - 1)))))
