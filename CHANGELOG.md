@@ -17,8 +17,9 @@ Release 2.0 (operator ruling D462, 2026-11-28): a major release, because a
   2026-11-28; `call_nth(G, 1)` is `once(G)`; `setup_call_cleanup/3` runs its
   Setup as `once/1`, and the Cleanup of either runs once, at a time only the
   execution decides). Clausal Prolog was already cut-free (`!`, `->`,
-  `*->`); negation as failure and committed choice now go too. A `.clausal`
-  module that uses one of them in a clause body is refused at load time,
+  `*->`); negation as failure and the committed-choice controls listed here
+  now go too (`memberchk/2`, `\=/2` and `call_with_time_limit/2` stay, see
+  below). A `.clausal` module that uses one of them in a clause body is refused at load time,
   naming `file:line`, like `!`. A goal built and called at run time from a
   `.clausal` module (`call/N`, the goal of `findall/3`, `-g`) raises
   `error(existence_error(procedure, Name/Arity), _)`, the error `->` gets.
