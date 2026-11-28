@@ -299,7 +299,7 @@ which loaded before is refused, needs a major release.
 
 ---
 
-## 2. Deprecated: works through 1.x, removed in 2.0
+## 2. Deprecated forms: removed in 2.0, and the one that remains
 
 Operator ruling 2026-11-28: the forms 1.x deprecated are **removed in 2.0**.
 What a program that still uses one gets:
@@ -310,7 +310,10 @@ What a program that still uses one gets:
 | TitleCase unit names (`Metre`), the American `kilometer` family, `SI_Force`, and the old physical-constant spellings (`SpeedOfLight`) | The lowercase / snake_case spelling (`metre`, `kilometre`, `si_force`, `speed_of_light`) | `-import_from(py.units, [Metre])` is refused when the file loads (`SyntaxError` naming every rename in the list); `units.Metre` is an `AttributeError` naming `metre`. No warning is emitted any more. |
 | `query(goal, variables, module)` | `solve(...)`, reading `Var.value` | `ImportError` on `from clausal import query`; `AttributeError` naming the replacement on `clausal.query` / `clausal.logic.solve.query`. |
 
-Still deprecated, not yet removed:
+Still deprecated, not yet removed (operator ruling 2026-11-28): it stays
+through 2.x and goes in a later major release, once the `.pl` translator has
+its own way to say "double quotes are atoms" (today it writes this directive
+into the seam it emits for a `.pl` file that sets the `double_quotes` flag):
 
 | Form | Replacement | Warning |
 |---|---|---|

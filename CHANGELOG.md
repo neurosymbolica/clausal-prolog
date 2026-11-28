@@ -91,7 +91,8 @@ Release 2.0 (operator ruling D462, 2026-11-28): a major release, because a
       deprecated: the engine's own suite still declares `-double_quotes(atom)`
       in over a hundred test sources, the `.pl` -> seam translator writes the
       directive into its output, and a module that drops `atom` mode changes
-      the meaning of every `"..."` in it. Its removal is a separate step.
+      the meaning of every `"..."` in it. By operator ruling 2026-11-28 it
+      stays deprecated through 2.x and goes in a later major release.
 
 ## 1.5.0 (2026-11-25)
 
