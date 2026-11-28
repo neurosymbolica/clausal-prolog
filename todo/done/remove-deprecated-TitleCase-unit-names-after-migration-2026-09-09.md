@@ -1,5 +1,16 @@
 # Remove the deprecated TitleCase unit spellings once nothing depends on them
 
+**Status: FIXED 2026-11-28 (Clausal Prolog 2.0, operator ruling 2026-11-28 "remove them
+in 2.0").** The alias table became a refusal table (`_RETIRED_UNIT_NAMES` in
+`clausal/modules/units.py`): `-import_from(py.units, [Metre])` is a load-time
+`SyntaxError` naming every rename in the list, `units.Metre` an `AttributeError`
+naming `metre`, the `py.units` forwarder likewise; the seam's rewrite-and-warn
+path (`_warn_deprecated_unit_spelling`, `_warned_unit_spellings`) is gone. Pinned by
+`tests/test_units_lowercase_names.py` (`TestRetiredSpellingsAreRefused`, the refusal
+halves of `TestPhysicalConstants`, `TestSIDimensionVectors`, `TestBritishSpelling`).
+The exit criterion's clause (b) (downstream owners report zero warnings) was overtaken
+by the ruling; the refusal names the rename, so a straggler fails loudly.
+
 Filed 2026-09-09 with the change that made the SI unit names lowercase identifiers
 (`metre`, `second`, `newton`, `kilometre`, `byte`, …) under the ruling that Clausal
 identifiers are lowercase or ALL_CAPS/underscore-led and TitleCase has no role. The

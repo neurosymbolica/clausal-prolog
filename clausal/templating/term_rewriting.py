@@ -436,25 +436,25 @@ TEST_NAME = "test"
 TEST_DEPRECATED_NAME = "Test"
 
 # Every spelling under which a ``.clausal`` file reaches the units module.
-# Its old names — TitleCase ``Metre``/``SpeedOfLight``, American
-# ``kilometer`` — are deprecated aliases of ``metre``/``speed_of_light``/
-# ``kilometre``; an ``-import_from`` naming one is rewritten to import the
-# current name under the old local name and linted once per file.  The
-# generated ``library(units)`` facade (clausal/library/units.seam) is one of
-# them: it re-exports the module's values under their CURRENT names only, so
-# an old spelling imported through it needs the same rewrite.
+# Its retired names — TitleCase ``Metre``/``SpeedOfLight``, American
+# ``kilometer``, the ``SI_*`` vectors — were deprecated aliases of ``metre``/
+# ``speed_of_light``/``kilometre``/``si_*`` through 1.x and are REFUSED since
+# 2.0 (operator ruling 2026-11-28): an ``-import_from`` naming one is a
+# load-time SyntaxError that names the current spelling.  The generated
+# ``library(units)`` facade (clausal/library/units.seam) is one of them: it
+# re-exports the module's values under their CURRENT names only.
 _UNITS_MODULE_PATHS = frozenset({
     "units", "py.units", "clausal.modules.units", "clausal.modules.py.units",
     "clausal.library.units",
 })
 
 
-def _deprecated_unit_renames(module_path: str) -> dict[str, str]:
+def _retired_unit_renames(module_path: str) -> dict[str, str]:
     """``{OldName: new_name}`` when *module_path* is the units module, else ``{}``."""
     if module_path not in _UNITS_MODULE_PATHS:
         return {}
-    from clausal.modules.units import _DEPRECATED_UNIT_NAMES  # noqa: PLC0415
-    return _DEPRECATED_UNIT_NAMES
+    from clausal.modules.units import _RETIRED_UNIT_NAMES  # noqa: PLC0415
+    return _RETIRED_UNIT_NAMES
 
 
 def _reserved_truth_decl_name(item) -> str | None:
@@ -3762,9 +3762,9 @@ class TermTransformer(NodeTransformer):
         #   without it a TitleCase body call registered a variable READ, and
         #   the file was refused for "predicate name also read as a logic
         #   variable" instead of getting the lint's ``++Name`` remedy.
-        # * an ``-import_from`` name (``_import_remap``) — otherwise
-        #   ``-import_from(py.units, [Metre])`` binds a name no use site can
-        #   reach, and every existing units import becomes a load error.
+        # * an ``-import_from`` name (``_import_remap``) — otherwise a
+        #   TitleCase name imported from a Python module (``alias(metre,
+        #   Metre)``, a class) binds a name no use site can reach.
         # * ``_TITLECASE_EXEMPT_NAMES`` (``Undefined``, the injected third
         #   truth value) — otherwise it silently becomes a fresh variable
         #   that unifies with anything instead of the value it names.
@@ -6183,9 +6183,6 @@ class EmbedTransformer(NodeTransformer):
         # ``Test/1`` (deprecated spelling of ``test/1``) is linted once per
         # file, at its first clause — see _warn_deprecated_test_spelling.
         transformer._warned_test_spelling = False
-        # TitleCase unit names in an ``-import_from(py.units, …)`` list are
-        # linted once per file per name — see _warn_deprecated_unit_spelling.
-        transformer._warned_unit_spellings: set[str] = set()
         # Names the AUTHOR bound as Python locals in each enclosing scope, for
         # the shadowed-variable lint — see ``_author_bound_locals``.
         transformer._python_locals: list[set] = []
@@ -10740,48 +10737,14 @@ class EmbedTransformer(NodeTransformer):
             statements.append(call_node)
         return statements if len(statements) > 1 else statements[0]
 
-    def _warn_deprecated_unit_spelling(transformer, renames, node):
-        """Lint the old unit spellings of one ``-import_from(py.units, …)``.
-
-        The counterpart of ``_warn_deprecated_test_spelling`` for the units
-        module: ``metre`` is the spelling, ``Metre`` the old one.  A file
-        imports its units in one list, so this fires ONCE per file for that
-        list — naming every rename in it — rather than once per use site.
-        A name already warned about in this file is not repeated.  Message
-        shape follows ``EmbedTransformer._site``.
-        """
-        fresh = [(old, new) for old, new in renames
-                 if old not in transformer._warned_unit_spellings]
-        if not fresh:
-            return
-        transformer._warned_unit_spellings.update(old for old, _ in fresh)
-        import warnings  # noqa: PLC0415
-        lineno = getattr(node, "lineno", None)
-        if transformer._filename:
-            where = f"{transformer._filename}:{lineno or '?'}"
-        else:
-            where = f"line {lineno}" if lineno else "unknown site"
-        snippet = ""
-        lines = transformer._source_lines
-        if lines and lineno and 1 <= lineno <= len(lines):
-            snippet = " — " + lines[lineno - 1].strip()
-        listed = ", ".join(f"`{old}` -> `{new}`" for old, new in fresh)
-        noun = "spellings" if len(fresh) > 1 else "spelling"
-        warnings.warn(
-            f"{where}{snippet}: old unit {noun} in this import. Rename "
-            f"{listed}; the old spelling still works but will be removed in "
-            f"a future release",
-            ClausalDeprecatedSpellingWarning,
-            stacklevel=2,
-        )
-
     def _handle_import_from_directive(transformer, args, expr_stmt):
         """Process ``-import_from(dotted.module, [Pred1, alias(Pred2, Local)])`` directive.
 
-        A deprecated TitleCase unit name in a units import (``metre``) is
-        imported as its lowercase unit under the old local name (``from
-        py.units import metre as Metre``) and linted once per file, so the
-        file keeps working while the load names the rename.
+        A RETIRED unit spelling in a units import (``Metre``, ``kilometer``,
+        ``SI_Force``) is refused, naming the current spelling: through 1.x it
+        was imported as that unit under the old local name and linted; the
+        aliases are gone in 2.0 (operator ruling 2026-11-28), and the list is
+        checked in full so one load names every rename in it.
 
         Emits a Python ``from dotted.module import Pred1, Pred2 as Local``
         statement.  The imported names land in module globals where the
@@ -10808,8 +10771,8 @@ class EmbedTransformer(NodeTransformer):
                 f"-import_from: second argument must be a list of names, "
                 f"got {dump(args[1])}"
             )
-        unit_renames = _deprecated_unit_renames(module_path)
-        renamed_units: list[tuple[str, str]] = []
+        unit_renames = _retired_unit_renames(module_path)
+        retired_units: list[tuple[str, str]] = []
         aliases = []
         # D20 (2026-09-29): ``name/N`` (or ``name//N``, a DCG nonterminal,
         # N + 2) imports ONE arity, as Scryer's ``use_module(m, [p/1])``.
@@ -10868,12 +10831,9 @@ class EmbedTransformer(NodeTransformer):
                 #
                 # TitleCase is exempt: ``visit_Name`` consults the remap
                 # BEFORE the variable rule for a TitleCase name (see the
-                # carve-out there), so an imported ``Metre`` IS reachable and
+                # carve-out there), so an imported ``Foo`` IS reachable and
                 # the unreachability this guard exists to prevent does not
-                # arise.  Without the exemption the deprecated-unit-spelling
-                # path below became unreachable itself and every
-                # ``-import_from(py.units, [Metre])`` in the wild turned into
-                # a load error overnight.
+                # arise.
                 if (_is_logic_var_name(local_name)
                         and not _is_titlecase_identifier(local_name)):
                     raise SyntaxError(
@@ -10886,12 +10846,8 @@ class EmbedTransformer(NodeTransformer):
                     )
                 unit_name = unit_renames.get(local_name)
                 if unit_name is not None:
-                    renamed_units.append((local_name, unit_name))
-                    dotted_key = f"{module_path}.{unit_name}"
-                    transformer._import_remap[local_name] = dotted_key
-                    transformer._imported_functors.add(local_name)
-                    aliases.append(alias(name=unit_name, asname=local_name))
-                    continue
+                    retired_units.append((local_name, unit_name))
+                    continue                 # refused below, with the whole list
                 dotted_key = f"{module_path}.{local_name}"
                 transformer._import_remap[local_name] = dotted_key
                 transformer._imported_functors.add(local_name)
@@ -10938,8 +10894,8 @@ class EmbedTransformer(NodeTransformer):
                     )
                 unit_name = unit_renames.get(orig_name)
                 if unit_name is not None:
-                    renamed_units.append((orig_name, unit_name))
-                    orig_name = unit_name
+                    retired_units.append((orig_name, unit_name))
+                    continue                 # refused below, with the whole list
                 dotted_key = f"{module_path}.{orig_name}"
                 transformer._import_remap[local_name] = dotted_key
                 # The ALIAS is what this file binds; the original spelling
@@ -11001,8 +10957,15 @@ class EmbedTransformer(NodeTransformer):
                     f"reference, so a call could not tell them apart; import "
                     f"`{a.name}` under one name, or at the same arities "
                     f"under each")
-        if renamed_units:
-            transformer._warn_deprecated_unit_spelling(renamed_units, expr_stmt)
+        if retired_units:
+            listed = ", ".join(f"`{old}` -> `{new}`" for old, new in retired_units)
+            noun = "spellings" if len(retired_units) > 1 else "spelling"
+            raise SyntaxError(
+                f"-import_from({module_path}, [...]): retired unit {noun} in "
+                f"this import: {listed}. The TitleCase, American and SI_* "
+                f"spellings were deprecated aliases through 1.x and were "
+                f"removed in 2.0; import the current spelling: "
+                f"{', '.join(new for _old, new in retired_units)}")
         # Accumulate import info for pipeline-split ModuleAST.
         import_names = []
         for a in aliases:

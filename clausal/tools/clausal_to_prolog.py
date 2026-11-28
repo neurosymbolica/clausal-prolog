@@ -584,7 +584,7 @@ def _is_known_scaled_unit(name: str) -> bool:
     costs nothing there. The inline ``5000(euro)`` form is used throughout the
     corpus and the tests, and it has been exported this way since the
     2026-09-08 ruling -- so here an unrecognised name (a user-defined unit, or
-    the still-supported TitleCase ``Metre`` alias) keeps working, and only the
+    an import alias of one) keeps working, and only the
     known hazard is refused. Under-refusing in the direction of the
     established behaviour, rather than breaking exports to close a hole that
     nothing in downstream code reaches.
@@ -1252,11 +1252,12 @@ class _ClausalToProlog:
         if not isinstance(unit, python_ast.Name) or _is_var_in_name_position(unit.id):
             # A unit is a NAME position -- the same argument as the callable
             # and the qualified-name cases.  Asking the LEXICAL rule here
-            # made the still-supported ``-import_from(py.units, [Metre])``
-            # spelling stop lowering: ``_try_quantity`` returned None and the
-            # clause exported as the unrepresentable ``X = ???(_Metre)``
-            # under a bogus "compound unit expression" refusal -- a working
-            # quantity silently exported as something else.
+            # made a unit imported under a TitleCase local name (the
+            # ``[Metre]`` spelling the units module aliased until 2.0) stop
+            # lowering: ``_try_quantity`` returned None and the clause
+            # exported as the unrepresentable ``X = ???(_Metre)`` under a
+            # bogus "compound unit expression" refusal -- a working quantity
+            # silently exported as something else.
             return None
         # An import alias of a unit IS that unit (`5(us_dollar_cent)` is
         # 0.05 usd); read under its local name it is unknown, and the scaled

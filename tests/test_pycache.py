@@ -578,17 +578,18 @@ def _control_exact_arith(monkeypatch):
 
 
 def _control_units(monkeypatch):
-    """_DEPRECATED_UNIT_NAMES renames an old unit spelling at import."""
-    import warnings
+    """_RETIRED_UNIT_NAMES decides whether an -import_from of a retired unit
+    spelling compiles at all (refused, 2.0) or binds the name."""
     import clausal.modules.units as units
     src = "-import_from(units, [Metre])\np(X) <- (X is Metre)\n"
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    try:
         before = _bytecode(src)
-        renames = dict(units._DEPRECATED_UNIT_NAMES)
-        del renames["Metre"]
-        monkeypatch.setattr(units, "_DEPRECATED_UNIT_NAMES", renames)
-        return before, _bytecode(src)
+    except SyntaxError as exc:
+        before = ("refused: " + str(exc)).encode()
+    renames = dict(units._RETIRED_UNIT_NAMES)
+    del renames["Metre"]
+    monkeypatch.setattr(units, "_RETIRED_UNIT_NAMES", renames)
+    return before, _bytecode(src)
 
 
 def _control_countries(monkeypatch):

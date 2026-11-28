@@ -20,7 +20,8 @@ Unit names are lowercase identifiers — ``metre``, ``newton``, ``kilometre`` �
 like the currency names and the symbol forms (``m``, ``s``); the physical
 constants are snake_case (``speed_of_light``).  The TitleCase spellings
 (``Metre``, ``Newton``, ``SpeedOfLight``) and the American ``kilometer``
-family are deprecated aliases; see the end of this module.
+family were deprecated aliases through 1.x and are refused since 2.0; see
+the end of this module.
 
 **SI prefix constants** — plain Python numbers, multiply against unit vectors::
 
@@ -50,7 +51,6 @@ from typing import Callable
 
 from clausal.terms import (  # noqa: F401
     Quantity, UnitsMismatch, _dims_str, _colliding_dim_names)
-from clausal.lint_warnings import ClausalDeprecatedSpellingWarning
 from clausal.logic.variables import is_var, unify, get_attr
 from clausal.terms import plain_deref as deref  # a view leaves the engine as a list or a str
 from clausal.logic.trampoline import DONE
@@ -780,21 +780,24 @@ compatible_units._register(2, _simple_to_trampoline(_compatible_units_impl))
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# Deprecated spellings
+# Retired spellings
 # ═════════════════════════════════════════════════════════════════════════════
 # Unit names are lowercase identifiers (``metre``, ``newton``), like the
 # currency names (``euro``) and the symbol forms (``m``, ``s``); the length
 # family is spelled like ``metre`` (``kilometre``); the physical constants
 # are snake_case (``speed_of_light``).  The spellings they replaced — the
-# TitleCase names and the American ``kilometer`` family — still resolve,
-# through this table, but warn: once per process per name from Python
-# attribute access (the module ``__getattr__`` below), once per file from a
-# ``-import_from(py.units, …)`` list (the seam rewrites the import to the
-# current name; see ``_handle_import_from_directive`` in
-# clausal/templating/term_rewriting.py).  Both will be removed in a future
-# release.
+# TitleCase names, the American ``kilometer`` family and the ``SI_*``
+# dimension vectors — were deprecated aliases through 1.x (they resolved,
+# with a ``ClausalDeprecatedSpellingWarning``) and are REMOVED in 2.0
+# (operator ruling 2026-11-28).  The table stays for the message only:
+# nothing resolves through it.  A retired spelling read from Python
+# (``units.Metre``, the module ``__getattr__`` below) raises AttributeError
+# naming the current spelling; in an ``-import_from(py.units, …)`` list it is
+# a load-time SyntaxError (``_handle_import_from_directive`` in
+# clausal/templating/term_rewriting.py); in a ``.pl`` import list it was
+# already refused (ruling Z1, ``iso_l3_directives._refuse_old_unit_spellings``).
 
-_DEPRECATED_UNIT_NAMES: dict[str, str] = {
+_RETIRED_UNIT_NAMES: dict[str, str] = {
     # SI base units
     "Metre": "metre", "Kilogram": "kilogram", "Second": "second",
     "Ampere": "ampere", "Kelvin": "kelvin", "Mole": "mole",
@@ -860,40 +863,31 @@ _DEPRECATED_UNIT_NAMES: dict[str, str] = {
     "SI_Acceleration": "si_acceleration",
 }
 
-for _old, _new in _DEPRECATED_UNIT_NAMES.items():
-    assert _new in globals(), f"deprecated alias {_old} -> {_new}: no such unit"
+for _old, _new in _RETIRED_UNIT_NAMES.items():
+    assert _new in globals(), f"retired spelling {_old} -> {_new}: no such unit"
 del _old, _new
 
-# Names already warned about through ``__getattr__`` — once per process per
-# name, so a Python caller reading ``units.Metre`` in a loop is told once.
-_warned_deprecated_unit_names: set[str] = set()
+
+def retired_spelling_of(name: str) -> "str | None":
+    """The current spelling a RETIRED unit name stood for, or ``None`` when
+    *name* was never one.  For diagnostics only -- the seam's and the ``.pl``
+    front end's import-list refusals read it to name the rename."""
+    return _RETIRED_UNIT_NAMES.get(name)
 
 
-def _resolve_deprecated_name(name: str, module_name: str):
-    """Resolve a deprecated spelling for ``module_name``'s ``__getattr__``.
-
-    ``stacklevel=3`` names the line that READ the attribute: 1 is this
-    function, 2 the module ``__getattr__`` that called it (ours, or the
-    ``clausal.modules.py.units`` forwarder), 3 the reader — importlib's own
-    frames are skipped by ``warnings``, so a ``from … import Metre`` is
-    attributed to the import statement.
-    """
-    new = _DEPRECATED_UNIT_NAMES.get(name)
-    if new is None:
+def _refuse_retired_name(name: str, module_name: str):
+    """``__getattr__`` of this module and of the ``clausal.modules.py.units``
+    forwarder: a retired spelling is an AttributeError that names the current
+    one (it used to resolve, with a warning, through 1.x); any other missing
+    name is the ordinary AttributeError."""
+    new = _RETIRED_UNIT_NAMES.get(name)
+    if new is not None:
         raise AttributeError(
-            f"module {module_name!r} has no attribute {name!r}")
-    if name not in _warned_deprecated_unit_names:
-        _warned_deprecated_unit_names.add(name)
-        import warnings  # noqa: PLC0415
-        warnings.warn(
-            f"units.{name} is the old spelling of units.{new}. Rename "
-            f"`{name}` -> `{new}`; the old spelling still works but will be "
-            f"removed in a future release",
-            ClausalDeprecatedSpellingWarning,
-            stacklevel=3,
-        )
-    return globals()[new]
+            f"module {module_name!r} has no attribute {name!r}: the spelling "
+            f"`{name}` was retired (removed in 2.0); the unit is spelled "
+            f"`{new}`")
+    raise AttributeError(f"module {module_name!r} has no attribute {name!r}")
 
 
 def __getattr__(name: str):
-    return _resolve_deprecated_name(name, __name__)
+    return _refuse_retired_name(name, __name__)

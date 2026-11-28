@@ -4,8 +4,7 @@ from clausal.modules import units as _units
 
 
 def __getattr__(name: str):
-    # A star import copies only the names bound in the canonical module; the
-    # deprecated unit spellings resolve through its alias table (and warn
-    # there, attributed to the line that read the name — not to this
-    # forwarder).
-    return _units._resolve_deprecated_name(name, __name__)
+    # A star import copies only the names bound in the canonical module; a
+    # retired unit spelling (``Metre``) is refused there, naming the current
+    # one (removed in 2.0, operator ruling 2026-11-28).
+    return _units._refuse_retired_name(name, __name__)

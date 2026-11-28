@@ -31,4 +31,4 @@ module's bound names, so the deprecated TitleCase spellings
 (`-import_from(py.units, [alias(Metre, d)])`) are not resolved as unit
 aliases: a declaration in `d` is refused as unresolvable, as it was before
 the alias fix. Ignorable while the TitleCase names are deprecated (see
-`todo/remove-deprecated-TitleCase-unit-names-after-migration-2026-09-09.md`).
+`todo/done/remove-deprecated-TitleCase-unit-names-after-migration-2026-09-09.md`).

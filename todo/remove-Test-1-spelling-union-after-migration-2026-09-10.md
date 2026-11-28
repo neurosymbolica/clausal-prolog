@@ -33,6 +33,6 @@ the lint's summary line).  The witnesses stay: the SyntaxError is the language's
 the spelling, not the runner's.
 
 **Not in scope:** the TitleCase unit aliases
-(`todo/remove-deprecated-TitleCase-unit-names-after-migration-2026-09-09.md`) and the bare
+(`todo/done/remove-deprecated-TitleCase-unit-names-after-migration-2026-09-09.md`) and the bare
 injected runtime aliases
 (`todo/remove-bare-injected-titlecase-globals-after-deprecation-2026-09-09.md`).

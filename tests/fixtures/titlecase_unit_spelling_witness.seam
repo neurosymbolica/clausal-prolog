@@ -1,7 +1,6 @@
 # clausal: no-collect
-# Deprecation-window witness: the retired TitleCase spelling of an SI unit
-# used BARE (not through an -import_from list, where the alias still
-# resolves for the window).
+# Witness: the retired TitleCase spelling of an SI unit used BARE (not
+# through an -import_from list, where it is refused at load since 2.0).
 #
 # Since 2026-09-10 a capital-initial name in TERM position is a logic
 # variable, and a unit-annotation argument IS a term position, so this file
@@ -11,7 +10,7 @@
 # a load-time diagnostic is asserted (not merely tolerated) by
 # tests/test_units_lowercase_names.py, so it cannot change unnoticed.
 #
-# The SUPPORTED spelling -- the name in an -import_from(py.units, ...) list --
-# is unaffected: it still resolves and still warns with the rename.
+# In an -import_from(py.units, ...) list the retired spelling is a load-time
+# SyntaxError naming the rename (removed in 2.0, operator ruling 2026-11-28).
 -import_from(py.units, [metre])
 speed(X) <- (X is 5.0(Metre))

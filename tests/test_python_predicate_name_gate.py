@@ -40,8 +40,8 @@ its own floors and controls.  The ENGINE gets no exemption: its last 22
 TitleCase data names were ruled on 2026-10-04 (D16-X2) -- ``prolog.TruncDiv/
 TruncMod/Rem`` made private, ``units.SI_*`` renamed ``si_*`` -- and the list
 that held them while they waited is gone.  The units module's retired
-spellings (``Metre``, ``SI_Force``, ...) are served by its ``__getattr__``,
-not bound, so they are not data names and are not counted.
+spellings (``Metre``, ``SI_Force``, ...) are refused by its ``__getattr__``
+(removed in 2.0), not bound, so they are not data names and are not counted.
 """
 from __future__ import annotations
 
@@ -357,7 +357,7 @@ def test_control_computed_module_global_in_an_ast_checked_module_fails(tmp_path)
 def test_control_an_engine_titlecase_data_name_fails(census):
     """The engine has no exemption: a TitleCase data name in an ENGINE
     module fails like a package one.  And the units module's retired
-    spellings, served by its ``__getattr__``, are not data names."""
+    spellings, refused by its ``__getattr__``, are not data names."""
     import copy
     units = next(r for r in census["records"]
                  if r["module"] == "clausal.modules.units")

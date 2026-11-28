@@ -1,11 +1,13 @@
 """SI unit names are lowercase identifiers: ``metre``, ``second``, ``newton``.
 
-The TitleCase spellings (``Metre``, ``Second``, ``Newton``, ``SpeedOfLight``)
-and the American length family (``kilometer``) are superseded:
-still accepted everywhere the lowercase name is, but they warn — once per
-file from a ``-import_from(py.units, [...])`` list, once per process per
-name from Python attribute access — and nothing in the library emits them
-any more.  See ``todo/remove-deprecated-TitleCase-unit-names-after-migration-2026-09-09.md``.
+The TitleCase spellings (``Metre``, ``Second``, ``Newton``, ``SpeedOfLight``),
+the American length family (``kilometer``) and the ``SI_*`` dimension vectors
+were deprecated aliases through 1.x (they resolved, with a
+``ClausalDeprecatedSpellingWarning``) and are REFUSED since 2.0 (operator
+ruling 2026-11-28): a load-time SyntaxError from an ``-import_from(py.units,
+[...])`` list, an AttributeError from Python attribute access -- each naming
+the current spelling.  See
+``todo/done/remove-deprecated-TitleCase-unit-names-after-migration-2026-09-09.md``.
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ def _load(name, src_text, tmp_path):
 
 
 def _load_recording(name, src_text, tmp_path):
-    """Load and return ``(module, deprecation warnings raised by the load)``."""
+    """Load and return ``(module, spelling warnings raised by the load)``."""
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         mod = _load(name, src_text, tmp_path)
@@ -48,12 +50,11 @@ def _one(mod, pred, *args):
     return got[0]
 
 
-@pytest.fixture
-def fresh_python_warnings():
-    """Reset the once-per-process memo so each test observes its own warning."""
-    units._warned_deprecated_unit_names.clear()
-    yield
-    units._warned_deprecated_unit_names.clear()
+def _refused(name, src_text, tmp_path):
+    """Load and return the SyntaxError's text; the load must be refused."""
+    with pytest.raises(SyntaxError) as ei:
+        _load(name, src_text, tmp_path)
+    return str(ei.value)
 
 
 # ── The canonical spelling ───────────────────────────────────────────────────
@@ -160,29 +161,21 @@ class TestPrintedLabel:
         assert "Metre" not in msg and "Second" not in msg
 
 
-# ── The superseded TitleCase spelling ────────────────────────────────────────
+# ── The retired TitleCase spelling ───────────────────────────────────────────
 
 
-class TestTitleCaseAliases:
+class TestRetiredSpellingsAreRefused:
     def test_bare_titlecase_unit_name_is_a_variable_and_only_fails_at_query(
             self):
-        """The deprecation-window witness, and the one DIAGNOSTIC LOSS of the
-        2026-09-10 TitleCase-is-a-variable change -- asserted here so it
-        cannot change unnoticed, and so the cost is visible if anyone wants
-        it back.
-
-        A TitleCase unit name used BARE (outside an ``-import_from`` list,
-        where the alias still resolves) sits in a unit-annotation ARGUMENT.
-        That is a TERM position, so it now reads as a logic variable: the
-        file LOADS, and the retired spelling surfaces only when the clause
-        runs, as a plain ``NameError`` out of the Python the unit sugar
-        embeds -- naming neither the rename nor the deprecation.  It used to
-        be a located load-time SyntaxError saying
-        ``Rename `Metre` -> `metre```.
-
-        Restoring the old diagnostic would mean teaching the lint to read
-        unit-annotation arguments specifically; nothing rules that today, so
-        the behaviour is pinned rather than special-cased.
+        """A TitleCase unit name used BARE (not in an ``-import_from`` list)
+        sits in a unit-annotation ARGUMENT.  That is a TERM position, so it
+        reads as a logic variable (2026-09-10): the file LOADS, and the
+        retired spelling surfaces only when the clause runs, as a plain
+        ``NameError`` out of the Python the unit sugar embeds -- naming
+        neither the rename nor the retirement.  Pinned so the diagnostic
+        loss cannot change unnoticed; restoring the old located load-time
+        error would mean teaching the lint to read unit-annotation
+        arguments specifically, which nothing rules today.
 
         Fixture: tests/fixtures/titlecase_unit_spelling_witness.seam."""
         import pathlib
@@ -196,33 +189,28 @@ class TestTitleCaseAliases:
             list(call("speed", Var(), module=mod.__dict__["$module"]))
         assert "Metre" in str(ei.value)
 
-    def test_the_supported_import_list_spelling_still_resolves_and_warns(
+    def test_the_import_list_spelling_is_refused_at_load_naming_the_rename(
             self, tmp_path):
-        """The other half, and the one that matters for real files: the
-        retired spelling in an ``-import_from`` list is untouched -- it still
-        binds, still resolves at the use site, and still names the rename."""
-        import textwrap
-        from clausal.import_hook import _load_module
-        path = tmp_path / f"tc_unit_ok{SEAM}"
-        path.write_text(textwrap.dedent("""
-            -import_from(py.units, [Metre])
-            -module(tc_unit_ok, [speed(X)])
-            speed(X) <- (X is 5.0(Metre))
-        """).lstrip())
-        with warnings.catch_warnings(record=True) as rec:
-            warnings.simplefilter("always")
-            _load_module("_titlecase_unit_import_ok", str(path))
-        assert any("Metre" in str(w.message) and "metre" in str(w.message)
-                   for w in rec), [str(w.message) for w in rec]
+        """Through 1.x this bound ``Metre`` to ``metre`` with a warning; in
+        2.0 the file does not load, and the error names the rename."""
+        msg = _refused("tc_unit_refused", (
+            "-import_from(py.units, [Metre])\n"
+            "-module(tc_unit_refused, [speed(X)])\n"
+            "speed(X) <- (X is 5.0(Metre))\n"), tmp_path)
+        assert "`Metre` -> `metre`" in msg and "removed in 2.0" in msg
+        assert "import the current spelling: metre" in msg
 
-    def test_alias_table_is_complete(self):
-        """Every entry names a real lowercase unit; every unit has an entry."""
+    def test_retired_table_is_complete(self):
+        """Every entry names a real lowercase unit; every unit with a
+        TitleCase ancestor has an entry (so the refusal can name it)."""
         # nv
-        table = units._DEPRECATED_UNIT_NAMES
+        table = units._RETIRED_UNIT_NAMES
         for old, new in table.items():
             assert old != new and new == new.lower(), (old, new)
-            assert old not in vars(units), old      # resolved only by alias
+            assert old not in vars(units), old      # never bound
             assert getattr(units, new) is not None
+            assert units.retired_spelling_of(old) == new
+        assert units.retired_spelling_of("metre") is None
         lower_units = {
             n for n, v in vars(units).items()
             if isinstance(v, (units._UnitsPredicate, Quantity))
@@ -230,115 +218,87 @@ class TestTitleCaseAliases:
             and not v is units.dimension_of
         }
         # Predicates exported from `units`, not units themselves — they have
-        # no TitleCase spelling to alias. `compatible_units` is the raising
+        # no TitleCase spelling to list. `compatible_units` is the raising
         # sibling of `has_units` (2026-09-11).
         # `quantity_number` is the transfer-term <-> object relation
         # (2026-09-16), a predicate like the others here.
         expected = {"dimension_of", "strip_units", "make_quantity",
                     "has_units", "compatible_units", "quantity_number"}
         # Units that POSTDATE the TitleCase retirement have no TitleCase
-        # ancestor to alias, and minting one would be adding to the very
-        # vocabulary the 2026-09-10 load-time error exists to remove. Derived
-        # from `RATIO_UNITS` rather than listed by name, so a ratio unit added
-        # later needs no second edit -- and so that the gate keeps its teeth
-        # for every unit that DOES have an ancestor.
+        # ancestor.  Derived from `RATIO_UNITS` rather than listed by name,
+        # so a ratio unit added later needs no second edit.
         no_titlecase_ancestor = set(units.RATIO_UNITS)
         assert lower_units - set(table.values()) - expected \
             - no_titlecase_ancestor == set()
 
-    def test_python_attribute_still_works_and_warns_once(
-            self, fresh_python_warnings):
+    def test_python_attribute_is_refused_naming_the_rename(self):
         """# nv"""
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            first = units.Metre
-            second = units.Metre
-        assert first is units.metre and second is units.metre
-        hits = [w for w in caught
-                if issubclass(w.category, ClausalDeprecatedSpellingWarning)]
-        assert len(hits) == 1
-        assert "`Metre` -> `metre`" in str(hits[0].message)
+        with pytest.raises(AttributeError) as ei:
+            units.Metre  # noqa: B018
+        msg = str(ei.value)
+        assert "`Metre`" in msg and "`metre`" in msg and "removed in 2.0" in msg
+        assert not hasattr(units, "Metre")
 
-    def test_python_from_import_via_py_units(self, fresh_python_warnings):
+    def test_python_from_import_via_py_units_is_refused(self):
         """# nv"""
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            from clausal.modules.py.units import Newton  # noqa: PLC0415
-        assert Newton is units.newton
-        assert any(issubclass(w.category, ClausalDeprecatedSpellingWarning)
-                   for w in caught)
+        with pytest.raises(ImportError):
+            from clausal.modules.py.units import Newton  # noqa: PLC0415, F401
+        from clausal.modules.py import units as py_units  # noqa: PLC0415
+        with pytest.raises(AttributeError, match="`Newton`.*`newton`"):
+            py_units.Newton  # noqa: B018
 
     def test_unknown_attribute_still_raises(self):
         """# nv"""
-        with pytest.raises(AttributeError):
+        with pytest.raises(AttributeError) as ei:
             units.NoSuchUnit  # noqa: B018
+        assert "retired" not in str(ei.value)
 
-    def test_deprecated_alias_is_the_same_object(self, fresh_python_warnings):
-        """A Quantity built through the old name is EQUAL to the new one."""
-        # nv
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", ClausalDeprecatedSpellingWarning)
-            assert units.Metre(5) == units.metre(5)
-            assert units.Kilometer is units.kilometre
-            assert units.Byte is units.byte
-
-    def test_sugar_still_works(self, tmp_path):
+    def test_every_retired_name_is_refused_from_python(self):
         """# nv"""
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", ClausalDeprecatedSpellingWarning)
-            mod = _load("tc_sugar", (
-                "-import_from(py.units, [Metre, Second])\n"
-                "q(D) <- eval_(5(Metre/Second), D)\n"), tmp_path)
-        assert _one(mod, "q") == Quantity(5, {units.metre: 1, units.second: -1})
+        for old, new in units._RETIRED_UNIT_NAMES.items():
+            with pytest.raises(AttributeError, match=f"`{old}`.*`{new}`"):
+                getattr(units, old)
 
-    def test_warns_exactly_once_per_file_naming_the_rename(self, tmp_path):
+    def test_the_refusal_names_every_retired_name_in_the_list(self, tmp_path):
         """# nv"""
-        _, warned = _load_recording("tc_warn", (
+        msg = _refused("tc_refuse_all", (
             "-import_from(py.units, [Metre, Second, strip_units])\n"
-            "a(D) <- eval_(5(Metre), D)\n"
-            "b(D) <- eval_(6(Metre), D)\n"
-            "c(D) <- eval_(7(Second), D)\n"), tmp_path)
-        assert len(warned) == 1
-        msg = str(warned[0].message)
-        assert f"tc_warn{SEAM}:1" in msg
+            "a(D) <- eval_(5(Metre), D)\n"), tmp_path)
         assert "`Metre` -> `metre`" in msg
         assert "`Second` -> `second`" in msg
-        assert "will be removed" in msg
+        assert "strip_units" not in msg.split("retired unit")[1].split(".")[0]
 
     @pytest.mark.parametrize("module_path", [
         "units", "py.units", "clausal.modules.units", "clausal.modules.py.units",
         "clausal.library.units",
     ])
-    def test_warns_once_per_file_under_every_module_path(self, tmp_path,
-                                                          module_path):
-        """Each spelling of the units module path is linted the same way."""
+    def test_refused_under_every_module_path(self, tmp_path, module_path):
+        """Each spelling of the units module path is checked the same way."""
         # nv
         name = "tc_path_" + module_path.replace(".", "_")
-        mod, warned = _load_recording(name, (
+        msg = _refused(name, (
             f"-import_from({module_path}, [Metre])\n"
             "q(D) <- eval_(5(Metre), D)\n"), tmp_path)
-        assert len(warned) == 1, module_path
-        assert "`Metre` -> `metre`" in str(warned[0].message)
-        assert _one(mod, "q") == Quantity(5, {units.metre: 1})
+        assert "`Metre` -> `metre`" in msg, module_path
 
-    def test_warns_once_per_file_not_once_per_process(self, tmp_path):
-        """A second file loading the same old name warns again."""
-        # nv
-        src = ("-import_from(py.units, [Metre])\n"
-               "q(D) <- eval_(5(Metre), D)\n")
-        _, first = _load_recording("tc_twice_a", src, tmp_path)
-        _, second = _load_recording("tc_twice_b", src, tmp_path)
-        assert len(first) == 1 and len(second) == 1
-
-    def test_alias_form_warns(self, tmp_path):
+    def test_alias_form_is_refused(self, tmp_path):
         """# nv"""
-        _, warned = _load_recording("tc_alias", (
+        msg = _refused("tc_alias", (
             "-import_from(py.units, [alias(Metre, metres)])\n"
             "q(D) <- eval_(5(metres), D)\n"), tmp_path)
-        assert len(warned) == 1
-        assert "`Metre` -> `metre`" in str(warned[0].message)
+        assert "`Metre` -> `metre`" in msg
 
-    def test_only_the_units_module_is_linted(self, tmp_path, monkeypatch):
+    def test_the_current_spelling_can_be_aliased(self, tmp_path):
+        """The remedy: import ``metre`` (under a lowercase local name if the
+        file wants one)."""
+        # nv
+        mod, warned = _load_recording("tc_remedy", (
+            "-import_from(py.units, [alias(metre, metres)])\n"
+            "q(D) <- eval_(5(metres), D)\n"), tmp_path)
+        assert warned == []
+        assert _one(mod, "q") == Quantity(5, {units.metre: 1})
+
+    def test_only_the_units_module_is_checked(self, tmp_path, monkeypatch):
         """A same-named import from another module is not a unit rename."""
         # nv
         monkeypatch.syspath_prepend(str(tmp_path))
@@ -346,7 +306,7 @@ class TestTitleCaseAliases:
         _, warned = _load_recording("tc_other", (
             "-import_from(otherunits, [Metre])\n"
             "q(1),\n"), tmp_path)
-        assert [w for w in warned if "metre" in str(w.message)] == []
+        assert warned == []
 
 
 # ── Physical constants: snake_case ───────────────────────────────────────────
@@ -365,17 +325,10 @@ class TestPhysicalConstants:
                      "vacuum_permittivity", "stefan_boltzmann"):
             assert isinstance(getattr(units, name), Quantity), name
 
-    def test_python_alias_warns_once(self, fresh_python_warnings):
+    def test_python_old_spelling_is_refused(self):
         """# nv"""
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            first = units.SpeedOfLight
-            second = units.SpeedOfLight
-        assert first is units.speed_of_light and second is units.speed_of_light
-        hits = [w for w in caught
-                if issubclass(w.category, ClausalDeprecatedSpellingWarning)]
-        assert len(hits) == 1
-        assert "`SpeedOfLight` -> `speed_of_light`" in str(hits[0].message)
+        with pytest.raises(AttributeError, match="`SpeedOfLight`.*`speed_of_light`"):
+            units.SpeedOfLight  # noqa: B018
 
     def test_clausal_import_new_name(self, tmp_path):
         """# nv"""
@@ -387,18 +340,13 @@ class TestPhysicalConstants:
         assert _one(mod, "q") == units.speed_of_light
         assert _one(mod, "g") == 2 * units.standard_gravity
 
-    def test_clausal_import_old_name_warns_once(self, tmp_path):
+    def test_clausal_import_old_name_is_refused(self, tmp_path):
         """# nv"""
-        mod, warned = _load_recording("pc_old", (
+        msg = _refused("pc_old", (
             "-import_from(py.units, [SpeedOfLight, StandardGravity])\n"
-            "q(V) <- (V is ++(SpeedOfLight))\n"
-            "g(A) <- (A is ++(StandardGravity))\n"), tmp_path)
-        assert len(warned) == 1
-        msg = str(warned[0].message)
+            "q(V) <- (V is ++(SpeedOfLight))\n"), tmp_path)
         assert "`SpeedOfLight` -> `speed_of_light`" in msg
         assert "`StandardGravity` -> `standard_gravity`" in msg
-        assert _one(mod, "q") == units.speed_of_light
-        assert _one(mod, "g") == units.standard_gravity
 
 
 # ── SI dimension vectors: snake_case (ruled 2026-10-04, D16-X2) ──────────────
@@ -429,37 +377,18 @@ class TestSIDimensionVectors:
         for new in _SI_RENAMES.values():
             assert isinstance(vars(units)[new], Quantity), new
 
-    def test_old_names_are_aliases_not_attributes(self):
-        """Served by ``__getattr__`` through the one alias table, like the
-        retired unit spellings -- so not module attributes (and so not
-        offered by a star import or counted by the name gate)."""
+    def test_old_names_are_refused_not_attributes(self):
+        """Listed in the one retired-spelling table, like the TitleCase unit
+        names -- so not module attributes (not offered by a star import, not
+        counted by the name gate), and refused by ``__getattr__``."""
         # nv
         for old, new in _SI_RENAMES.items():
-            assert units._DEPRECATED_UNIT_NAMES[old] == new
+            assert units._RETIRED_UNIT_NAMES[old] == new
             assert old not in vars(units), old
-
-    def test_python_alias_works_and_warns_once(self, fresh_python_warnings):
-        """# nv"""
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            got = {old: getattr(units, old) for old in _SI_RENAMES}
-            again = units.SI_Force
-        for old, new in _SI_RENAMES.items():
-            assert got[old] is vars(units)[new], old
-        assert again is units.si_force
-        hits = [w for w in caught
-                if issubclass(w.category, ClausalDeprecatedSpellingWarning)]
-        assert len(hits) == 19
-        assert any("`SI_Force` -> `si_force`" in str(w.message) for w in hits)
-
-    def test_python_from_import_via_py_units(self, fresh_python_warnings):
-        """# nv"""
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            from clausal.modules.py.units import SI_Velocity  # noqa: PLC0415
-        assert SI_Velocity is units.si_velocity
-        assert any(issubclass(w.category, ClausalDeprecatedSpellingWarning)
-                   for w in caught)
+            with pytest.raises(AttributeError, match=f"`{old}`.*`{new}`"):
+                getattr(units, old)
+        with pytest.raises(ImportError):
+            from clausal.modules.py.units import SI_Velocity  # noqa: PLC0415, F401
 
     def test_clausal_import_new_name(self, tmp_path):
         """# nv"""
@@ -474,20 +403,14 @@ class TestSIDimensionVectors:
     @pytest.mark.parametrize("module_path", [
         "py.units", "clausal.modules.units", "clausal.library.units",
     ])
-    def test_clausal_import_old_name_works_and_warns_once(self, tmp_path,
-                                                          module_path):
+    def test_clausal_import_old_name_is_refused(self, tmp_path, module_path):
         """# nv"""
         name = "si_old_" + module_path.replace(".", "_")
-        mod, warned = _load_recording(name, (
+        msg = _refused(name, (
             f"-import_from({module_path}, [SI_Force, SI_Acceleration])\n"
-            "q(V) <- (V is ++(SI_Force))\n"
-            "g(A) <- (A is ++(SI_Acceleration))\n"), tmp_path)
-        assert len(warned) == 1, module_path
-        msg = str(warned[0].message)
-        assert "`SI_Force` -> `si_force`" in msg
+            "q(V) <- (V is ++(SI_Force))\n"), tmp_path)
+        assert "`SI_Force` -> `si_force`" in msg, module_path
         assert "`SI_Acceleration` -> `si_acceleration`" in msg
-        assert _one(mod, "q") == units.newton(1)
-        assert _one(mod, "g") == units.si_acceleration
 
     def test_library_units_facade_exports_the_vectors(self):
         """``library(units)`` offers the same values, under the new names;
@@ -530,24 +453,14 @@ class TestBritishSpelling:
         # nv
         assert str(5 * units.kilometre) == "5000 (metre)"
 
-    def test_american_python_alias_warns_once(self, fresh_python_warnings):
+    def test_american_python_spelling_is_refused(self):
         """# nv"""
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            a = units.kilometer
-            b = units.kilometer
-        assert a is units.kilometre and b is units.kilometre
-        hits = [w for w in caught
-                if issubclass(w.category, ClausalDeprecatedSpellingWarning)]
-        assert len(hits) == 1
-        assert "`kilometer` -> `kilometre`" in str(hits[0].message)
-
-    def test_titlecase_american_resolves_to_british(self, fresh_python_warnings):
-        """# nv"""
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", ClausalDeprecatedSpellingWarning)
-            assert units.Kilometer is units.kilometre
-            assert units.Nanometer is units.nanometre
+        with pytest.raises(AttributeError, match="`kilometer`.*`kilometre`"):
+            units.kilometer  # noqa: B018
+        with pytest.raises(AttributeError, match="`Kilometer`.*`kilometre`"):
+            units.Kilometer  # noqa: B018
+        with pytest.raises(AttributeError, match="`Nanometer`.*`nanometre`"):
+            units.Nanometer  # noqa: B018
 
     def test_clausal_import_british(self, tmp_path):
         """# nv"""
@@ -559,83 +472,39 @@ class TestBritishSpelling:
         assert _one(mod, "q") == Quantity(5000, {units.metre: 1})
         assert _one(mod, "c") == 200 * units.centimetre
 
-    def test_clausal_import_american_warns_once(self, tmp_path):
+    def test_clausal_import_american_is_refused(self, tmp_path):
         """# nv"""
-        mod, warned = _load_recording("br_old", (
+        msg = _refused("br_old", (
             "-import_from(py.units, [kilometer, Centimeter])\n"
-            "q(D) <- eval_(5(kilometer), D)\n"
-            "c(D) <- eval_(200(Centimeter), D)\n"), tmp_path)
-        assert len(warned) == 1
-        msg = str(warned[0].message)
+            "q(D) <- eval_(5(kilometer), D)\n"), tmp_path)
         assert "`kilometer` -> `kilometre`" in msg
         assert "`Centimeter` -> `centimetre`" in msg
-        assert _one(mod, "q") == Quantity(5000, {units.metre: 1})
-        assert _one(mod, "c") == 200 * units.centimetre
 
 
-# ── The Python-side alias is cheap and points at the caller ──────────────────
+# ── The Python-side refusal is cheap ─────────────────────────────────────────
 
 
-class TestPythonAliasCost:
+class TestPythonRefusalCost:
     def test_warning_class_is_shared_with_the_seam(self):
         """# nv"""
         from clausal.templating import term_rewriting  # noqa: PLC0415
         assert (term_rewriting.ClausalDeprecatedSpellingWarning
                 is ClausalDeprecatedSpellingWarning)
 
-    def test_alias_access_does_not_import_the_seam(self):
+    def test_refusal_does_not_import_the_seam(self):
         """`units.Metre` from plain Python must not pull the rewriter in."""
         # nv
         code = (
-            "import sys, warnings\n"
+            "import sys\n"
             "import clausal.modules.units as u\n"
-            "with warnings.catch_warnings(record=True) as w:\n"
-            "    warnings.simplefilter('always')\n"
+            "try:\n"
             "    u.Metre\n"
-            "from clausal.lint_warnings import ClausalDeprecatedSpellingWarning\n"
-            "assert len(w) == 1 and w[0].category is ClausalDeprecatedSpellingWarning, w\n"
+            "except AttributeError as e:\n"
+            "    assert '`metre`' in str(e), e\n"
+            "else:\n"
+            "    raise SystemExit('resolved')\n"
             "print('clausal.templating.term_rewriting' in sys.modules)\n"
         )
         out = subprocess.run([sys.executable, "-c", code], capture_output=True,
                              text=True, check=True)
         assert out.stdout.strip() == "False", out.stdout
-
-    def test_warning_names_the_callers_line(self, fresh_python_warnings):
-        """Direct access, the py.units forwarder and a from-import all
-        report THIS file and the accessing line, not the forwarder or
-        importlib."""
-        # nv
-        from clausal.modules.py import units as py_units  # noqa: PLC0415
-
-        def _hits(caught):
-            return [w for w in caught
-                    if issubclass(w.category, ClausalDeprecatedSpellingWarning)]
-
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            units.Metre                                      # noqa: B018
-            direct_line = _line()
-        (hit,) = _hits(caught)
-        assert (hit.filename, hit.lineno) == (__file__, direct_line)
-
-        units._warned_deprecated_unit_names.clear()
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            py_units.Metre                                   # noqa: B018
-            fwd_line = _line()
-        (hit,) = _hits(caught)
-        assert (hit.filename, hit.lineno) == (__file__, fwd_line)
-
-        units._warned_deprecated_unit_names.clear()
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            from clausal.modules.py.units import Newton  # noqa: PLC0415, F401
-            imp_line = _line()
-        (hit,) = _hits(caught)
-        assert (hit.filename, hit.lineno) == (__file__, imp_line)
-
-
-def _line():
-    """Line number of the statement just above the call (same frame)."""
-    import inspect  # noqa: PLC0415
-    return inspect.currentframe().f_back.f_lineno - 1

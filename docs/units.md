@@ -128,14 +128,14 @@ a `Quantity` follows the identifier: `str(5(metre))` is `5 (metre)`, and
 prints as `5000 (metre)`).
 
 The spellings these replaced — TitleCase `Metre`, `Second`, `Newton`,
-`SpeedOfLight`, … and the American `kilometer`, `centimeter`, … — are
-deprecated aliases.  They still resolve — the seam's `-import_from(py.units, [Metre])`
-imports `metre` under the old name, and `units.Metre` in Python returns
-`units.metre` — but each warns with a `ClausalDeprecatedSpellingWarning`:
-once per file from the `-import_from` list (naming every rename in it), once
-per process per name from Python attribute access.  Rename `Metre` -> `metre`,
-`kilometer` -> `kilometre`, `SpeedOfLight` -> `speed_of_light`; the old
-spellings will be removed in a future release.
+`SpeedOfLight`, …, the American `kilometer`, `centimeter`, … and the `SI_Force`
+dimension vectors — were deprecated aliases through 1.x and are **removed in
+2.0** (operator ruling 2026-11-28).  The seam's `-import_from(py.units, [Metre])`
+is now refused when the file loads, with a `SyntaxError` naming every rename
+in the list (`` `Metre` -> `metre` ``); `units.Metre` in Python raises
+`AttributeError` naming `metre`; a `.pl` `use_module(library(units), ['SI_Force'])`
+was already refused.  Rename `Metre` -> `metre`, `kilometer` -> `kilometre`,
+`SpeedOfLight` -> `speed_of_light`, `SI_Force` -> `si_force`.
 
 **Printed labels changed with the rename, and there is no alias for a
 label.** A `Quantity` prints its dimension keys by their unit name, so text

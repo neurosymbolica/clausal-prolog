@@ -1179,9 +1179,9 @@ def _refuse_old_unit_spellings(bare, span, what) -> None:
     the value under the old name, through a facade it imported nothing."""
     if not bare:
         return
-    from clausal.modules.units import _DEPRECATED_UNIT_NAMES  # noqa: PLC0415
-    old = [(n, _DEPRECATED_UNIT_NAMES[n]) for n, _line in bare
-           if n in _DEPRECATED_UNIT_NAMES]
+    from clausal.modules.units import retired_spelling_of  # noqa: PLC0415
+    old = [(n, retired_spelling_of(n)) for n, _line in bare
+           if retired_spelling_of(n) is not None]
     if old:
         renamed = ", ".join(f"'{o}' is now spelled {n}" for o, n in old)
         raise _refused(

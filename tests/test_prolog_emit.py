@@ -848,14 +848,15 @@ class TestBracketAtomLiteralIsFaithful:
 def test_titlecase_unit_name_still_lowers_as_a_quantity():
     """A unit is a NAME position, in the translator as in the engine.
 
-    ``-import_from(py.units, [Metre])`` is the SUPPORTED deprecation-window
-    spelling and still resolves, so ``5.0(Metre)`` is a quantity: the
-    magnitude survives and the unit is discarded into a note, exactly as the
-    lowercase spelling is.  Reading the unit NAME as a logic variable made
-    ``_try_quantity`` return None, and the clause exported as the
-    unrepresentable ``X = ???(_Metre)`` under a bogus "compound unit
-    expression" refusal -- a working quantity silently exported as something
-    else."""
+    The exporter reads source text and does not run the seam's import
+    checks, so an imported TitleCase unit name (``[Metre]`` -- a spelling the
+    ENGINE refuses at load since 2.0, see test_units_lowercase_names.py) is
+    still a quantity to it: the magnitude survives and the unit is discarded
+    into a note, exactly as the lowercase spelling is.  Reading the unit NAME
+    as a logic variable made ``_try_quantity`` return None, and the clause
+    exported as the unrepresentable ``X = ???(_Metre)`` under a bogus
+    "compound unit expression" refusal -- a working quantity silently
+    exported as something else."""
     from clausal.tools.clausal_to_prolog import clausal_source_to_prolog
     out = clausal_source_to_prolog(
         "-import_from(py.units, [Metre])\n"
