@@ -374,7 +374,7 @@ Clausal Prolog avoids this entirely:
 
 - **`if_` requires a reifiable condition**: ground cases are deterministic (no choicepoints), undetermined cases explore both branches with proper constraints, and a closure's every answer is explored.
 - **A plain goal is not a condition**: the seam refuses it at load time rather than run it as a soft cut; Clausal Prolog's `if_/3` calls it with one more argument (the truth value), as library(reif) does.
-- **No first-solution commitment**: from 2.0, Clausal Prolog refuses `once/1` (with `\+`/1 and `forall/2`); write `if_/3` with a reifiable condition, or a predicate written to be deterministic. The seam's `once()` (below) and a `.pl` module's `once/1` remain.
+- **No first-solution commitment**: from 2.0, Clausal Prolog refuses `once/1` (with `\+`/1, `forall/2` and `call_nth/2`); write `if_/3` with a reifiable condition, or a predicate written to be deterministic. The seam's `once()` (below) and a `.pl` module's `once/1` remain.
 
 The result is a system where goal reordering is always safe and adding constraints never loses solutions.
 
@@ -402,7 +402,7 @@ Key properties:
 - **Failing goal = no solutions**: if the inner goal has no solutions, the continuation is never reached.
 - **Works in both simple and trampoline modes**: inner goal always compiles in simple mode (sub-generator pattern).
 
-`once()` is the seam's spelling of ISO's `once/1`. It gives up monotonicity, so new code should prefer `if_/3` with a reifiable condition or a deterministic predicate. From release 2.0, Clausal Prolog (`.clausal`) refuses `once/1`, with `\+`/1 and `forall/2` (operator ruling 2026-11-28): at load time, and at run time with `error(existence_error(procedure, once/1), _)`. The seam and `.pl` (full ISO) modules keep it. It is not an `if_` condition (it is a plain goal); commit inside a reified closure instead. See also [Control](control.md) for other control-flow predicates.
+`once()` is the seam's spelling of ISO's `once/1`. It gives up monotonicity, so new code should prefer `if_/3` with a reifiable condition or a deterministic predicate. From release 2.0, Clausal Prolog (`.clausal`) refuses `once/1`, with `\+`/1, `forall/2` and `call_nth/2` (operator ruling 2026-11-28): at load time, and at run time with `error(existence_error(procedure, once/1), _)`. The seam and `.pl` (full ISO) modules keep it. It is not an `if_` condition (it is a plain goal); commit inside a reified closure instead. See also [Control](control.md) for other control-flow predicates.
 
 ---
 

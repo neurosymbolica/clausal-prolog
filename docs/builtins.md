@@ -83,7 +83,7 @@ may define its own. A seam module is not ISO text and is not checked.
 |---|---|
 | [Control Flow](#control-flow) | once/1 and `\+` (seam `not`; both refused in Clausal Prolog from 2.0), if_/3, throw/1, catch_recover/3, catch/3, halt/0,1, repeat/0, setup_call_cleanup/3, call_cleanup/2 |
 | [Coroutining](#coroutining) | freeze/2, when/2, frozen/2, call_residue_vars/2 |
-| [Meta-Predicates](#meta-predicates) | findall/3,4, bagof/3, setof/3, forall/2 (refused in Clausal Prolog from 2.0), call_nth/2, count_all/2 |
+| [Meta-Predicates](#meta-predicates) | findall/3,4, bagof/3, setof/3, forall/2 and call_nth/2 (both refused in Clausal Prolog from 2.0), count_all/2 |
 | [Higher-Order Call](#higher-order-call) | call/1..8, call_goal/1..8 |
 | [DCG (Definite Clause Grammars)](#dcg-definite-clause-grammars) | phrase/2, phrase/3 |
 | [Term Inspection](#term-inspection) | functor/3, arg/3, unpack/2, copy_term/2, copy_term/3, term_variables/2, numbervars/3, gensym/2, module_constant/3 |
@@ -206,7 +206,7 @@ A 0-arity predicate in goal position is written bare, as in ISO Prolog — `halt
 ```text
 --8<-- "tests/fixtures/docs/builtins_sigs.txt:repeat_0"
 ```
-ISO 8.15.3: succeeds, and succeeds again on every backtrack, forever. It is an endless disjunction of `true`, which is monotone, so it is available on every surface. Bound it with `once/1`, `call_nth/2` or a goal after it that eventually succeeds. It binds nothing, so each retry uses no trail and no Python stack. A registered builtin, not a special form.
+ISO 8.15.3: succeeds, and succeeds again on every backtrack, forever. It is an endless disjunction of `true`, which is monotone, so it is available on every surface. Bound it with a goal after it that eventually succeeds (in a `.pl` module or the seam, also with `once/1` or `call_nth/2`). It binds nothing, so each retry uses no trail and no Python stack. A registered builtin, not a special form.
 
 ??? info "Implementation & tests"
     **Python tests:** `tests/iso/test_repeat_between_bounds_scryer.py` (rows checked against Scryer and Trealla, and a 200000-retry run in bounded space)
@@ -363,7 +363,7 @@ Universal quantification: succeeds if `Action` succeeds for every solution of `C
 ```text
 --8<-- "tests/fixtures/docs/builtins_sigs.txt:call_nth_2"
 ```
-Call `Goal` and succeed only on the **Nth solution** (1-indexed). Skips the first N-1 solutions. Fails if Goal has fewer than N solutions. Raises `type_error` if N is not a positive integer.
+Call `Goal` and succeed only on the **Nth solution** (1-indexed). Skips the first N-1 solutions. Fails if Goal has fewer than N solutions. Raises `type_error` if N is not a positive integer. `call_nth(Goal, 1)` is `once(Goal)`, so it is committed choice and gives up monotonicity. **Refused in Clausal Prolog from 2.0** (operator ruling 2026-11-28), like `once/1`: a `.clausal` body that uses it does not load, and a goal built and called at run time (`call/N`, the goal of `findall/3`, `-g`) throws `error(existence_error(procedure, call_nth/2), _)`. It remains in a `.pl` (full ISO) module, the seam and the Python API (see [Coroutining](coroutining.md#call_nth2)).
 
 ??? info "Implementation & tests"
     **Python tests:** `tests/test_coroutining.py::TestCallNth`

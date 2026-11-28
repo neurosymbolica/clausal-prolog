@@ -213,7 +213,7 @@ enforced when the file loads:
   as `memberd_t(X, Xs)` or `X = Y`), constraints or first-argument indexing,
   or write the predicate so it is deterministic.
 - **No negation as failure or committed choice** (from 2.0). `\+`,
-  `once/1` and `forall/2` commit to a first solution or test by failure,
+  `once/1`, `forall/2` and `call_nth/2` commit to a first solution or test by failure,
   which gives up monotonicity, so they are refused too: at load time in a
   clause body, and at run time with `existence_error(procedure, Name/Arity)`
   when a `.clausal` module builds and calls one. Use the forms above. A `.pl`

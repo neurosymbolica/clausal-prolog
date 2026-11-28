@@ -363,14 +363,16 @@ In Clausal Prolog (`.clausal`):
   `dif/2`, constraints, and `if_/3` from `library(reif)`
   ([reified if-then-else](reified_ite.md)).
 - From 2.0 there is no negation as failure or committed choice either:
-  `\+`/1, `once/1` and `forall/2` are refused when the file loads, and a
-  goal built and called at run time (`call/N`, a `findall/3` goal, `-g`)
-  raises `error(existence_error(procedure, (\+)/1), _)` (and likewise
-  `once/1`, `forall/2`) (operator ruling 2026-11-28). Write `dif(X, Y)` for
-  `\+ X = Y`, `if_/3` with a reified condition, a deterministic helper
-  predicate for `once/1`, and `findall/3` plus `maplist/2` for `forall/2`.
-  A negative test is `test("name", fail) :- Goal.` All three remain in
-  `.pl` (full ISO) modules, and the seam keeps `not goal`.
+  `\+`/1, `once/1`, `forall/2` and `call_nth/2` are refused when the file
+  loads, and a goal built and called at run time (`call/N`, a `findall/3`
+  goal, `-g`) raises `error(existence_error(procedure, (\+)/1), _)` (and
+  likewise `once/1`, `forall/2`, `call_nth/2`) (operator ruling
+  2026-11-28). Write `dif(X, Y)` for `\+ X = Y`, `if_/3` with a reified
+  condition, a deterministic helper predicate for `once/1`, `findall/3`
+  plus `maplist/2` for `forall/2`, and `findall/3` plus `nth1/3` for
+  `call_nth/2`. A negative test is `test("name", fail) :- Goal.` All four
+  remain in `.pl` (full ISO) modules, and the seam keeps `not goal`,
+  `once()` and `call_nth()`.
 - `"text"` is a **string** (a character list), not an atom; write `text` or
   `'text'` for an atom. Atoms need no declaration.
 - `=` unifies, `==` is identity (not arithmetic), and `is` evaluates.

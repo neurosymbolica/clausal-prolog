@@ -94,7 +94,7 @@
     "send_more_money": "pass"
    }
   },
-  "docs/clausal_prolog.md#L190": {
+  "docs/clausal_prolog.md#L193": {
    "collect_error": null,
    "error": null,
    "load": "ok",
@@ -107,9 +107,9 @@
     "not_listed": "pass"
    }
   },
-  "docs/clausal_prolog.md#L251": {
+  "docs/clausal_prolog.md#L254": {
    "collect_error": null,
-   "error": "SyntaxError: Cannot import <work>/docs/doc_clausal_prolog_L251.pl: doc_clausal_prolog_L251.pl:2: directive: use_module(helpers, [...]): no module helpers on sys.path (a slash path a/b names the dotted module a.b) (doc_clausal_prolog_L251.pl, line 2)",
+   "error": "SyntaxError: Cannot import <work>/docs/doc_clausal_prolog_L254.pl: doc_clausal_prolog_L254.pl:2: directive: use_module(helpers, [...]): no module helpers on sys.path (a slash path a/b names the dotted module a.b) (doc_clausal_prolog_L254.pl, line 2)",
    "load": "refused",
    "preds": null,
    "tests": null
@@ -210,7 +210,7 @@
    "preds": null,
    "tests": null
   },
-  "docs/for_prolog_programmers.md#L261": {
+  "docs/for_prolog_programmers.md#L263": {
    "collect_error": null,
    "error": null,
    "load": "ok",
@@ -225,9 +225,9 @@
     "sign_general": "pass"
    }
   },
-  "docs/for_prolog_programmers.md#L335": {
+  "docs/for_prolog_programmers.md#L337": {
    "collect_error": null,
-   "error": "SyntaxError: Cannot import <work>/docs/doc_for_prolog_programmers_L335.pl: doc_for_prolog_programmers_L335.pl:4: directive: use_module(helpers, [...]): no module helpers on sys.path (a slash path a/b names the dotted module a.b) (doc_for_prolog_programmers_L335.pl, line 4)",
+   "error": "SyntaxError: Cannot import <work>/docs/doc_for_prolog_programmers_L337.pl: doc_for_prolog_programmers_L337.pl:4: directive: use_module(helpers, [...]): no module helpers on sys.path (a slash path a/b names the dotted module a.b) (doc_for_prolog_programmers_L337.pl, line 4)",
    "load": "refused",
    "preds": null,
    "tests": null
@@ -250,7 +250,7 @@
     "the_first_8_queens_placement": "pass"
    }
   },
-  "docs/importing_prolog.md#L1039": {
+  "docs/importing_prolog.md#L1040": {
    "collect_error": null,
    "error": null,
    "load": "ok",
@@ -402,7 +402,7 @@
    },
    "tests": null
   },
-  "docs/importing_prolog.md#L916": {
+  "docs/importing_prolog.md#L917": {
    "collect_error": null,
    "error": null,
    "load": "ok",
@@ -458,7 +458,7 @@
    },
    "tests": null
   },
-  "docs/purity.md#L120": {
+  "docs/purity.md#L121": {
    "collect_error": null,
    "error": null,
    "load": "ok",
@@ -3050,8 +3050,8 @@
   "clausal/tools/toklex/specs/clausal.toklex.pl": "04d67a9b0c9775ee",
   "clausal/tools/toklex/specs/iso.toklex.pl": "a5472da790702be3",
   "docs/clausal_prolog.md#L109": "1f790b60d00164d9",
-  "docs/clausal_prolog.md#L190": "421f52234df0668b",
-  "docs/clausal_prolog.md#L251": "d0aaa6c6f92eac22",
+  "docs/clausal_prolog.md#L193": "421f52234df0668b",
+  "docs/clausal_prolog.md#L254": "d0aaa6c6f92eac22",
   "docs/clausal_prolog.md#L36": "45fdef1759218870",
   "docs/cli.md#L18": "c1230bf772c2d31b",
   "docs/cli.md#L271": "c1230bf772c2d31b",
@@ -3060,11 +3060,11 @@
   "docs/for_prolog_programmers.md#L144": "3400eba0608f2e2b",
   "docs/for_prolog_programmers.md#L182": "8b4d21e95fcf32ce",
   "docs/for_prolog_programmers.md#L192": "487e1b89035e5ad5",
-  "docs/for_prolog_programmers.md#L261": "421f52234df0668b",
-  "docs/for_prolog_programmers.md#L335": "d0aaa6c6f92eac22",
+  "docs/for_prolog_programmers.md#L263": "421f52234df0668b",
+  "docs/for_prolog_programmers.md#L337": "d0aaa6c6f92eac22",
   "docs/for_prolog_programmers.md#L54": "a17138887a920d25",
   "docs/for_prolog_programmers.md#L86": "a5c77a4777f5a847",
-  "docs/importing_prolog.md#L1039": "c9dd3a3c1fc2df50",
+  "docs/importing_prolog.md#L1040": "c9dd3a3c1fc2df50",
   "docs/importing_prolog.md#L160": "6364c204ab15be05",
   "docs/importing_prolog.md#L185": "80cbfe211879457f",
   "docs/importing_prolog.md#L194": "8ab7c57d8935077d",
@@ -3076,10 +3076,10 @@
   "docs/importing_prolog.md#L486": "57b9d1766ac5ee1c",
   "docs/importing_prolog.md#L718": "808de0f6e0dc161f",
   "docs/importing_prolog.md#L767": "44bbc956b49e7cc7",
-  "docs/importing_prolog.md#L916": "c9153ed0660c0d7b",
+  "docs/importing_prolog.md#L917": "afc1317859e86991",
   "docs/index.md#L94": "40946e3752c3cd9a",
   "docs/prolog_translation.md#L33": "8848f32154e44b13",
-  "docs/purity.md#L120": "17cd90b5181fd784",
+  "docs/purity.md#L121": "17cd90b5181fd784",
   "docs/python_integration.md#L615": "3bd12e93cbef52d9",
   "docs/reified_ite.md#L367": "0c3d57908e23d7cf",
   "docs/testing.md#L92": "6ece34f4b33a3ac9",

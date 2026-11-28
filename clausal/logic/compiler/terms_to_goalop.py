@@ -642,6 +642,7 @@ def _convert_inner(goal: Any, db: Any) -> GoalOp:
             return MetaCall(kind="once", args={"inner": inner})
         case nodes.Call(func=nodes.LoadName(name="call_nth"),
                         args=[inner, n_arg], kwargs=[]):
+            _refuse_non_monotone(db, "call_nth", 2)
             return MetaCall(kind="call_nth",
                             args={"inner": inner, "n": n_arg})
         case nodes.Call(func=nodes.LoadName(name="count_all"),

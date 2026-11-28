@@ -103,17 +103,6 @@ test("safe query") :-
     X == 1.
 % --8<-- [end:call_cleanup_2_ex2]
 
-% --8<-- [start:call_nth_2_ex2]
-% Get the 3rd member
-test("third") :-
-    call_nth(in_(X, [10, 20, 30, 40, 50]), 3),
-    X == 30.
-
-% N exceeds available solutions — fails
-test("too few", fail) :-
-    call_nth(in_(_, [1, 2]), 5).
-% --8<-- [end:call_nth_2_ex2]
-
 % --8<-- [start:count_all_2_ex2]
 % Count members
 test("count") :-
@@ -132,16 +121,18 @@ test("filtered") :-
 % --8<-- [end:count_all_2_ex2]
 
 % --8<-- [start:nesting_inside_meta_predicates]
-% findall wrapping call_nth
-test("findall+callnth") :-
-    findall(X, call_nth(in_(X, [10, 20, 30]), 2), BAG),
-    BAG == [20].
+% (call_nth/2 is refused in Clausal Prolog from 2.0, operator ruling
+% 2026-11-28; its nesting examples are in the seam fixture.)
+% findall wrapping call_cleanup
+test("findall+call_cleanup") :-
+    findall(X, call_cleanup(in_(X, [10, 20, 30]), true), BAG),
+    BAG == [10, 20, 30].
 
-% catch wrapping call_nth with bad N
-test("catch+callnth") :-
+% catch wrapping count_all whose goal throws
+test("catch+countall") :-
     catch(
-        call_nth(in_(_, [1, 2, 3]), 0),
-        _,
+        count_all(throw(oops), _),
+        oops,
         R = caught
     ),
     R == caught.

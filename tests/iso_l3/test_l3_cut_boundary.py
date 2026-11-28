@@ -42,7 +42,6 @@ m_bagof(R) :- catch((G = (q(_), !), bagof(x, G, L), R = L), error(E, _), R = E).
 m_setof(R) :- catch((G = (q(_), !), setof(x, G, L), R = L), error(E, _), R = E).
 m_aggregate_all(R) :- catch((G = (q(_), !), aggregate_all(count, G, L), R = L), error(E, _), R = E).
 m_catch(R) :- catch((G = (q(_), !), catch(G, foo, true), R = ran), error(E, _), R = E).
-m_call_nth(R) :- catch((G = (q(_), !), call_nth(G, 1), R = ran), error(E, _), R = E).
 m_scc(R) :- catch((G = (q(_), !), setup_call_cleanup(true, G, true), R = ran), error(E, _), R = E).
 m_call_cleanup(R) :- catch((G = (q(_), !), call_cleanup(G, true), R = ran), error(E, _), R = E).
 m_freeze(R) :- catch((G = (q(_), !), freeze(V, G), V = 1, R = ran), error(E, _), R = E).
@@ -52,7 +51,7 @@ m_if_then(R) :- catch((G = (q(_) -> true), call(G), R = ran), error(E, _), R = E
 m_soft_cut(R) :- catch((G = ';'('*->'(q(_), true), true), call(G), R = ran), error(E, _), R = E).
 """
 
-# Clausal Prolog refuses \+/once/forall from 2.0 (operator ruling
+# Clausal Prolog refuses \+/once/forall/call_nth from 2.0 (operator rulings
 # 2026-11-28), so a cut cannot reach .clausal through them: written, they
 # are refused at load (CL_NON_MONOTONE); built at run time (CL_META_NON_MONOTONE)
 # the control itself is the existence error, before its goal is converted.
@@ -63,12 +62,14 @@ q(1). q(2).
 m_not(R) :- catch((G = (q(_), !), (\\+ G, R = no ; R = yes)), error(E, _), R = E).
 m_once(R) :- catch((G = (q(_), !), once(G), R = ran), error(E, _), R = E).
 m_forall(R) :- catch((G = (q(_), !), forall(G, true), R = ran), error(E, _), R = E).
+m_call_nth(R) :- catch((G = (q(_), !), call_nth(G, 1), R = ran), error(E, _), R = E).
 """
 CL_META_NON_MONOTONE = """\
 q(1). q(2).
 m_not(R) :- catch((G = (q(_), !), H = (\\+ G), call(H), R = ran), error(E, _), R = E).
 m_once(R) :- catch((G = (q(_), !), H = once(G), call(H), R = ran), error(E, _), R = E).
 m_forall(R) :- catch((G = (q(_), !), call(forall, G, true), R = ran), error(E, _), R = E).
+m_call_nth(R) :- catch((G = (q(_), !), call(call_nth, G, 1), R = ran), error(E, _), R = E).
 """
 
 REFUSED = ("existence_error", "procedure", ("/", "!", 0))
@@ -76,6 +77,7 @@ ITE_REFUSED = ("existence_error", "procedure", ("/", "->", 2))
 NAF_REFUSED = ("existence_error", "procedure", ("/", "\\+", 1))
 ONCE_REFUSED = ("existence_error", "procedure", ("/", "once", 1))
 FORALL_REFUSED = ("existence_error", "procedure", ("/", "forall", 2))
+CALL_NTH_REFUSED = ("existence_error", "procedure", ("/", "call_nth", 2))
 PL_EDGE = ("permission_error", "access", "prolog_module", "plcut")
 
 
@@ -110,7 +112,7 @@ def test_runtime_built_cut_from_clausal_is_still_refused(native, ans):
 
 @pytest.mark.parametrize("row", [
     "callN", "univ", "var_goal", "call_call", "findall", "bagof", "setof",
-    "aggregate_all", "catch", "call_nth", "scc",
+    "aggregate_all", "catch", "scc",
     "call_cleanup", "freeze", "when", "phrase"])
 def test_every_meta_call_of_clausal_refuses_a_runtime_cut(native, ans, row):
     mod = native.load("clcut_meta", CL_META, suffix=".clausal")
@@ -122,12 +124,13 @@ def test_clausal_refuses_written_naf_once_and_forall_at_load(native):
         native.load("clcut_nonmono", CL_NON_MONOTONE, suffix=".clausal")
     msg = str(ei.value)
     for what in ("`\\+` (negation as failure)", "`once/1` (committed choice)",
-                 "`forall/2` (negation as failure)"):
+                 "`forall/2` (negation as failure)", "`call_nth/2` (committed choice)"):
         assert f"{what} is not provided in Clausal Prolog" in msg, msg
 
 
 @pytest.mark.parametrize("row, want", [
-    ("not", NAF_REFUSED), ("once", ONCE_REFUSED), ("forall", FORALL_REFUSED)])
+    ("not", NAF_REFUSED), ("once", ONCE_REFUSED), ("forall", FORALL_REFUSED),
+    ("call_nth", CALL_NTH_REFUSED)])
 def test_clausal_refuses_runtime_naf_once_and_forall(native, ans, row, want):
     mod = native.load("clcut_meta_nonmono", CL_META_NON_MONOTONE,
                       suffix=".clausal")

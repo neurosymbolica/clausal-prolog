@@ -168,8 +168,8 @@ An uncaught error prints the term first, as Scryer does:
 ### [Meta-predicates](meta_predicates.md)
 
 [`findall/3`, `bagof/3`, `setof/3`](meta_predicates.md) and
-[`call/1..8`](higher_order.md) are builtins. `forall/2`, `\+/1` and
-`once/1` are not: from 2.0 Clausal Prolog refuses them (see
+[`call/1..8`](higher_order.md) are builtins. `forall/2`, `\+/1`, `once/1`
+and `call_nth/2` are not: from 2.0 Clausal Prolog refuses them (see
 [No cut, by design](#no-cut-by-design) below); write `findall/3` with
 `maplist/2` for `forall/2`.
 
@@ -239,9 +239,10 @@ Where you would use a cut or `->`, Clausal Prolog offers:
 - **[First-argument indexing](indexing.md)** — automatic, so the green cuts
   that only removed a choice point are unnecessary
 
-From 2.0, `\+/1`, `once/1` and `forall/2` are refused too (operator ruling
-2026-11-28): they commit to a first solution or test by failure, so they are
-not monotone. A body that uses one does not load:
+From 2.0, `\+/1`, `once/1`, `forall/2` and `call_nth/2` are refused too
+(operator ruling 2026-11-28): they commit to a first solution or test by
+failure, so they are not monotone (`call_nth(G, 1)` is `once(G)`). A body
+that uses one does not load:
 
 ```text
 c.clausal:3: `\+` (negation as failure) is not provided in Clausal Prolog;
@@ -250,12 +251,13 @@ module, which runs it as ISO
 ```
 
 A goal built and called at run time raises
-`error(existence_error(procedure, (\+)/1), _)` (and likewise `once/1` and
-`forall/2`), what an ISO system answers for a procedure it does not provide.
-All three still run in a `.pl` module, which is full ISO, and the seam keeps
-`not Goal`. In Clausal Prolog, use the forms above: `dif/2` for `\+ X = Y`,
-`if_/3`, a deterministic predicate for `once/1`, and `findall/3` with
-`maplist/2` for `forall/2`. A test that a goal fails is
+`error(existence_error(procedure, (\+)/1), _)` (and likewise `once/1`,
+`forall/2` and `call_nth/2`), what an ISO system answers for a procedure it
+does not provide. All four still run in a `.pl` module, which is full ISO,
+and the seam keeps `not Goal`, `once()` and `call_nth()`. In Clausal Prolog,
+use the forms above: `dif/2` for `\+ X = Y`, `if_/3`, a deterministic
+predicate for `once/1`, `findall/3` with `maplist/2` for `forall/2`, and
+`findall/3` with `nth1/3` for `call_nth/2`. A test that a goal fails is
 `test(Name, fail) :- Goal.`
 
 ```prolog

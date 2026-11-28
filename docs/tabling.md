@@ -315,8 +315,8 @@ After the SLG leader finishes driving all consumers and no new answers appear, `
 
 ### Example: symmetric game
 
-From release 2.0, Clausal Prolog refuses `\+`/1 (with `once/1` and
-`forall/2`; operator ruling 2026-11-28), so a tabled negation is written in
+From release 2.0, Clausal Prolog refuses `\+`/1 (with `once/1`, `forall/2`
+and `call_nth/2`; operator ruling 2026-11-28), so a tabled negation is written in
 the [seam](syntax.md), whose negation is `not Goal`, as in the two examples
 here, or in a `.pl` (full ISO) module as `\+ win(Y)`:
 

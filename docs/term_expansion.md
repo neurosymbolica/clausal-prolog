@@ -159,7 +159,7 @@ constructs (and `\+` in a `.pl` module), a variable goal is `call(G)`, `true` al
 fact, a goal imported with `use_module/2` calls the import, and
 `library(reif)`'s `if_/3` and `library(clpq)`'s `{}/1` work as they do
 written. What the front end refuses in a written clause -- `!`, `->`,
-`*->`, and from 2.0 `\+`, `once/1` and `forall/2` in a `.clausal` file, a
+`*->`, and from 2.0 `\+`, `once/1`, `forall/2` and `call_nth/2` in a `.clausal` file, a
 number, string or list as a goal, a `$`-prefixed name -- it
 refuses at load here too, with the same message.
 

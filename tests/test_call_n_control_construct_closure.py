@@ -146,9 +146,10 @@ g(1).
 g(2).
 forall_1(N) :- call(forall(g(X)), X > N).
 once_0(X) :- call(once, g(X)).
+cn_1(X) :- call(call_nth(g(X)), 2).
 """
 
-#: The surfaces that run once/1 and forall/2.
+#: The surfaces that run once/1, forall/2 and call_nth/2.
 _RUN_FORALL_ONCE = ["seam_trampoline", "seam_shallow", "pl"]
 
 
@@ -345,8 +346,18 @@ def test_call_when_closure(mod):
     assert _answers(mod, "wh_1", Var()) == [("a",)]
 
 
+@pytest.mark.parametrize("mod", _RUN_FORALL_ONCE, indirect=True)
 def test_call_call_nth_closure(mod):
     assert _answers(mod, "cn_1", Var()) == [(2,)]
+
+
+@pytest.mark.parametrize("mod", ["clausal"], indirect=True)
+def test_clausal_prolog_refuses_the_call_nth_closure(mod):
+    """Clausal Prolog refuses call_nth/2 from 2.0 (operator ruling
+    2026-11-28): ``call(call_nth(G), 2)`` is ``existence_error``."""
+    with pytest.raises(LogicException) as info:
+        _answers(mod, "cn_1", Var())
+    assert _existence_pi(_deref_walk(info.value.term)) == ("/", "call_nth", 2)
 
 
 def test_call_count_all_closure(mod):

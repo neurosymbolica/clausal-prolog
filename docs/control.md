@@ -19,8 +19,9 @@ first solution.
 
 !!! warning "Refused in Clausal Prolog from 2.0"
 
-    From release 2.0, Clausal Prolog refuses `once/1`, as it refuses `\+`/1
-    and `forall/2` (operator ruling 2026-11-28). It commits to a first
+    From release 2.0, Clausal Prolog refuses `once/1`, as it refuses `\+`/1,
+    `forall/2` and `call_nth/2` (`call_nth(G, 1)` is `once(G)`; operator
+    ruling 2026-11-28). It commits to a first
     solution, which gives up monotonicity (adding a constraint can lose the
     answer you wanted). A `.clausal` module that calls it does not load:
 
@@ -198,8 +199,8 @@ test("a permutation") :-
 ## Gotchas
 
 - **`once/1` is refused in Clausal Prolog from 2.0** — at load time, and at
-  run time with `existence_error(procedure, once/1)`, like `\+`/1 and
-  `forall/2`. Clausal Prolog has no cut and no committed choice; see the
+  run time with `existence_error(procedure, once/1)`, like `\+`/1,
+  `forall/2` and `call_nth/2`. Clausal Prolog has no cut and no committed choice; see the
   alternatives above. A `.pl` module, the seam and the Python API keep it.
 - **`time_goal/1` prints to stderr** — not stdout. It won't interfere with
   [write/writeln](io.md) output.

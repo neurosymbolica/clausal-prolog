@@ -20,8 +20,8 @@ unit_circle(X, Y) :-
     in_real(Y, 0.0, 1.0),
     X * X + Y * Y #= 1.0,
     label_real([X, Y], 1.0e-9).
-% → points on the quarter circle, one per bisection leaf;
-%   the first is X ≈ 0.0, Y ≈ 1.0
+% → points on the quarter circle, one per bisection leaf (very many);
+%   with one coordinate given there is one: Y = 0.6 gives X ≈ 0.8
 % --8<-- [end:non_linear_constraints]
 
 % --8<-- [start:non_linear_constraints_ex2]
@@ -40,8 +40,9 @@ task(Hours, Cost) :-
     in_real(Cost, 10.0, 100.0),     % real cost (CLP(ℝ))
     Cost #>= Hours * 12.5,          % mixes FD + real
     Hours #=< 6,
-    label([Hours]),
-    label_real([Cost], 1.0e-6).
+    label([Hours]).
+% → Hours = 1, Cost in 12.5..100.0 ; Hours = 2, Cost in 25.0..100.0 ; ...
+%   (label_real/2 would bisect each Cost interval into very many leaves)
 % --8<-- [end:mixed_fd_and_real]
 
 % --8<-- [start:mixed_fd_and_real_ex2]
@@ -60,36 +61,43 @@ pythagorean_real(X, Y) :-
     in_real(Y, 0.0, 10.0),
     X * X + Y * Y #= 25.0,
     label_real([X, Y], 1.0e-6).
+% → with one leg given there is one leaf: X = 3.0 gives Y ≈ 4.0
 % --8<-- [end:float_literals_trigger_clp]
 
 % Validates the examples. label_real/2 narrows, it does not bind, so each
-% test reads the interval with inf/2 and sup/2. linear_system/2 and sqrt2/1
-% have one leaf. The others have very many, and Clausal Prolog refuses
-% once/1 from 2.0 (operator ruling 2026-11-28), so their tests check the
-% leaf inside the search and throw out of it at the first that passes.
+% test reads the interval with inf/2 and sup/2. Clausal Prolog has no
+% committed choice (no once/1 or call_nth/2 from 2.0, operator ruling
+% 2026-11-28), so a test never takes "the first answer": where a predicate
+% has very many bisection leaves (unit_circle/2, pythagorean_real/2), the
+% test calls it with one coordinate given, which leaves one, and checks
+% every answer with findall/3 and maplist/2. The interval is read inside the
+% findall goal: findall/3 copies its answers, and a copy has no interval.
 near(V, Target, Tol) :-
     inf(V, L),
     sup(V, H),
     abs((L + H) / 2 - Target) =< Tol.
 
-on_circle(X, Y, R2, Tol) :-
-    inf(X, XL), sup(X, XH),
-    inf(Y, YL), sup(Y, YH),
-    MX is (XL + XH) / 2,
-    MY is (YL + YH) / 2,
-    abs(MX * MX + MY * MY - R2) =< Tol.
+midpoint(V, M) :-
+    inf(V, L),
+    sup(V, H),
+    M is (L + H) / 2.
+
+near_(Target, Tol, M) :- abs(M - Target) =< Tol.
 
 test("linear system") :-
     linear_system(X, Y),
     near(X, 3.0, 1.0e-6),
     near(Y, 2.0, 1.0e-6).
 
-test("unit circle: the first point") :-
-    catch(( unit_circle(X, Y),
-            on_circle(X, Y, 1.0, 1.0e-6),
-            near(X, 0.0, 1.0e-6),
-            near(Y, 1.0, 1.0e-6),
-            throw(passed) ), passed, true).
+test("unit circle: Y = 0.6 gives X = 0.8") :-
+    findall(M, (unit_circle(X, 0.6), midpoint(X, M)), Ms),
+    Ms = [_|_],
+    maplist(near_(0.8, 1.0e-6), Ms).
+
+test("unit circle: X = 0.0 gives Y = 1.0") :-
+    findall(M, (unit_circle(0.0, Y), midpoint(Y, M)), Ms),
+    Ms = [_|_],
+    maplist(near_(1.0, 1.0e-6), Ms).
 
 test("sqrt2") :-
     sqrt2(X),
@@ -99,11 +107,15 @@ test("sqrt2") :-
     1.4142135623730951 =< H,
     H - L =< 1.0e-12.
 
-test("task: the first schedule") :-
-    catch(( task(Hours, Cost),
-            Hours == 1,
-            near(Cost, 12.5, 1.0e-6),
-            throw(passed) ), passed, true).
+% Every schedule: Hours labelled to 1..6, Cost narrowed to 12.5*Hours..100.0.
+test("task: every schedule") :-
+    findall(Hours-(L-U), (task(Hours, Cost), inf(Cost, L), sup(Cost, U)), Schedules),
+    maplist(schedule_ok, Schedules),
+    findall(H, member(H-_, Schedules), [1, 2, 3, 4, 5, 6]).
+
+schedule_ok(Hours-(L-U)) :-
+    abs(L - Hours * 12.5) =< 1.0e-9,
+    U =:= 100.0.
 
 test("task keeps the FD domain of Hours") :-
     findall(H, (H in 1..8, H #=< 6, in_real(C, 10.0, 100.0),
@@ -114,7 +126,12 @@ test("mixed: integers with X*X =< 50") :-
     findall(X, mixed(X), Xs),
     Xs == [1, 2, 3, 4, 5, 6, 7].
 
-test("pythagorean_real: the first point") :-
-    catch(( pythagorean_real(X, Y),
-            on_circle(X, Y, 25.0, 1.0e-4),
-            throw(passed) ), passed, true).
+test("pythagorean_real: X = 3.0 gives Y = 4.0") :-
+    findall(M, (pythagorean_real(3.0, Y), midpoint(Y, M)), Ms),
+    Ms = [_|_],
+    maplist(near_(4.0, 1.0e-5), Ms).
+
+test("pythagorean_real: Y = 0.0 gives X = 5.0") :-
+    findall(M, (pythagorean_real(X, 0.0), midpoint(X, M)), Ms),
+    Ms = [_|_],
+    maplist(near_(5.0, 1.0e-5), Ms).

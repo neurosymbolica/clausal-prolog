@@ -174,7 +174,7 @@ Integer and real variables can appear together. when an FD variable is involved 
 --8<-- "tests/fixtures/docs/clpr_examples.clausal:mixed_fd_and_real"
 ```
 
-In this example, `Hours` keeps its FD domain `1..8` even after participating in the real constraint `Cost #>= Hours * 12.5`. The FD domain enforces integrality and holes, while the real interval handles continuous narrowing. Both hooks fire independently on unification — the variable is only valid if both agree.
+In this example, `Hours` keeps its FD domain `1..8` even after participating in the real constraint `Cost #>= Hours * 12.5`. The FD domain enforces integrality and holes, while the real interval handles continuous narrowing. Both hooks fire independently on unification — the variable is only valid if both agree. Labelling `Hours` narrows `Cost` to the interval `12.5 * Hours .. 100.0`, which `inf/2` and `sup/2` read; `label_real/2` would bisect it further.
 
 You can also add an FD domain to a variable that already has a real interval:
 

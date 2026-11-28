@@ -90,8 +90,8 @@ PROLOG_PROBES = {
     # then the is_var branch
     "t_dispvar": ("t_dispvar(N) :- phrase(copy(L), [a, b]), "
                   "length(L, N).\n", 2),
-    "t_callnth": ("t_callnth(Out) :- call_nth(member(Out, [a, b, c]), 2).\n",
-                  "b"),
+    # no t_callnth: Clausal Prolog refuses call_nth/2 from 2.0 (operator
+    # ruling 2026-11-28); the seam probe below keeps it
     "t_scc": ("t_scc(Out) :- setup_call_cleanup(true, Out = a, true).\n", "a"),
     "t_freeze": ("t_freeze(Out) :- freeze(X, Out = done), X = go.\n", "done"),
     "t_catch": ("t_catch(Out) :- catch(throw(oops), E, Out = E).\n", "oops"),

@@ -4,9 +4,9 @@ Clausal Prolog provides coroutining primitives for delayed goal execution and de
 
 - **Delayed goals** — postpone execution until a variable is bound (`freeze/2`, `when/2`)
 - **Resource cleanup** — guarantee cleanup runs regardless of success, failure, or exceptions (`setup_call_cleanup/3`, `call_cleanup/2`)
-- **Solution control** — skip to the Nth solution or count solutions efficiently (`call_nth/2`, `count_all/2`)
+- **Solution control** — count solutions efficiently (`count_all/2`), or skip to the Nth solution (`call_nth/2`; from 2.0 in `.pl` modules and the seam only, see [below](#call_nth2))
 
-Examples on this page are [Clausal Prolog](clausal_prolog.md) (`.clausal`). All predicates in this module are **compiler special forms** — they are compiled inline at compile time (like `once/1`, `findall/3`, and `catch/3`), and can be freely nested inside any other meta-predicate.
+Examples on this page are [Clausal Prolog](clausal_prolog.md) (`.clausal`), except the `call_nth/2` ones, which are written in the [seam](syntax.md). All predicates in this module are **compiler special forms** — they are compiled inline at compile time (like `findall/3` and `catch/3`), and can be freely nested inside any other meta-predicate.
 
 ---
 
@@ -215,14 +215,29 @@ Sugar for `setup_call_cleanup(true, Call, Cleanup)` — no setup step, just guar
 
 Call `Goal` and succeed only on the **Nth solution**. The first N-1 solutions are skipped.
 
+!!! warning "Refused in Clausal Prolog from 2.0"
+
+    `call_nth(Goal, 1)` is `once(Goal)`: committed choice, which gives up
+    monotonicity. From release 2.0, Clausal Prolog (`.clausal`) refuses
+    `call_nth/2` as it refuses `once/1`, `\+`/1 and `forall/2` (operator
+    ruling 2026-11-28): a module that calls it does not load, with
+    "`call_nth/2` (committed choice) is not provided in Clausal Prolog; write
+    dif/2, if_/3 or a deterministic predicate, or put the code in a .pl
+    module, which runs it as ISO", and a goal built and called at run time
+    raises `error(existence_error(procedure, call_nth/2), _)`. It is kept in
+    a `.pl` (full ISO) module and in the [seam](syntax.md), where the
+    examples below are written. In Clausal Prolog, collect the answers with
+    `findall/3` and take the Nth with `nth1/3`, or write the predicate so
+    that the answer you want is the one it gives.
+
 - `N` must be a positive integer (>= 1). Anything else, an unbound `N` included, raises
   `error(type_error(positive_integer, N), call_nth/2)` (the Scryer error form; see
   [Exceptions](exceptions.md)). `N` does not enumerate.
 - If Goal has fewer than N solutions, `call_nth` fails.
 - Only the Nth solution's bindings are visible to the continuation.
 
-```clausal
---8<-- "tests/fixtures/docs/coroutining_examples.clausal:call_nth_2_ex2"
+```seam
+--8<-- "tests/fixtures/docs/coroutining_example_call_nth.seam:call_nth_2_ex2"
 ```
 
 ---
@@ -286,10 +301,16 @@ The contract:
 
 ## Nesting inside meta-predicates
 
-All of these are compiler special forms that compile their goal arguments inline. They nest freely inside other meta-predicates — [findall](meta_predicates.md), [catch](exceptions.md), and each other (and, in a `.pl` module or the seam, [once](control.md) and [forall](meta_predicates.md), which Clausal Prolog refuses from 2.0):
+All of these are compiler special forms that compile their goal arguments inline. They nest freely inside other meta-predicates — [findall](meta_predicates.md), [catch](exceptions.md), and each other (and, in a `.pl` module or the seam, [once](control.md) and [forall](meta_predicates.md), which Clausal Prolog refuses from 2.0, as it refuses `call_nth/2`):
 
 ```clausal
 --8<-- "tests/fixtures/docs/coroutining_examples.clausal:nesting_inside_meta_predicates"
+```
+
+and `call_nth/2`, in the seam:
+
+```seam
+--8<-- "tests/fixtures/docs/coroutining_example_call_nth.seam:nesting"
 ```
 
 ---
@@ -298,7 +319,9 @@ All of these are compiler special forms that compile their goal arguments inline
 
     Tests are in `tests/test_coroutining.py` (51 tests) and
     `tests/fixtures/coroutining.seam` (20 tests); this page's examples are
-    `tests/fixtures/docs/coroutining_examples.clausal` (20 tests).
+    `tests/fixtures/docs/coroutining_examples.clausal` (18 tests) and, for
+    `call_nth/2`, `tests/fixtures/docs/coroutining_example_call_nth.seam`
+    (4 tests).
 
     - **call_nth**: basic, first/last, too few solutions, N as variable, zero/negative/non-integer raises, fail goal, single solution
     - **count_all**: basic, empty, large range, already-bound correct/wrong, with filter, no side effects

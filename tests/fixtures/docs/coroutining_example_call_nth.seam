@@ -1,0 +1,28 @@
+# Doc snippet fixtures for docs/coroutining.md, call_nth/2.  Clausal Prolog
+# refuses call_nth/2 from 2.0 (operator ruling 2026-11-28: call_nth(G, 1) is
+# once(G), committed choice), so the examples are the seam's, which keeps it.
+
+# --8<-- [start:call_nth_2_ex2]
+# Get the 3rd member
+test("third") <- (
+    call_nth(in_(X, [10, 20, 30, 40, 50]), 3),
+    X is 30,
+)
+
+# N exceeds available solutions: fails
+test("too few", fail) <- call_nth(in_(X_UNUSED, [1, 2]), 5)
+# --8<-- [end:call_nth_2_ex2]
+
+# --8<-- [start:nesting]
+# findall wrapping call_nth
+test("findall+callnth") <- (
+    findall(X, call_nth(in_(X, [10, 20, 30]), 2), BAG),
+    BAG is [20],
+)
+
+# catch wrapping call_nth with bad N
+test("catch+callnth") <- (
+    catch(call_nth(in_(X_UNUSED, [1, 2, 3]), 0), ERROR_UNUSED, R is 'caught'),
+    R is 'caught',
+)
+# --8<-- [end:nesting]

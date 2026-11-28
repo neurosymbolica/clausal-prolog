@@ -147,10 +147,10 @@ test("findall empty ok") :-
 
 `forall(Condition, Action)` — in ISO, true if for every solution of Condition,
 Action also succeeds: `\+ (Condition, \+ Action)`, negation as failure, and so
-not monotone. From release 2.0 Clausal Prolog refuses it, as it refuses `\+`/1
-and `once/1` (operator ruling 2026-11-28): a `.clausal` module that writes one
+not monotone. From release 2.0 Clausal Prolog refuses it, as it refuses `\+`/1,
+`once/1` and `call_nth/2` (operator ruling 2026-11-28): a `.clausal` module that writes one
 does not load, and a goal built and called at run time raises
-`error(existence_error(procedure, forall/2), _)`. All three stay available in
+`error(existence_error(procedure, forall/2), _)`. All four stay available in
 a `.pl` (full ISO) module, and the [seam](syntax.md) keeps `not`.
 
 When the condition walks a list, say the same thing with `maplist/2`; when it

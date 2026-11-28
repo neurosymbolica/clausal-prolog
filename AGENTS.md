@@ -24,7 +24,7 @@ Terms are plain Python values: an atom is a `str`, a compound is a tuple
 
 | Extension | Surface | Notes |
 |---|---|---|
-| `.clausal` | **Clausal Prolog** | ISO syntax; `!`, `->`, `*->` refused, and from 2.0 `\+`, `once/1`, `forall/2` too (load and run time; `.pl` keeps them); a module file ends with `:- end_module(Name).`; may not import `.pl`; reaches Python only through `library(...)` facades, Python-free `.seam` modules, or `python_bridges` allowlisted in `pyproject.toml`. Read by the native ISO front end. |
+| `.clausal` | **Clausal Prolog** | ISO syntax; `!`, `->`, `*->` refused, and from 2.0 `\+`, `once/1`, `forall/2`, `call_nth/2` too (load and run time; `.pl` keeps them); a module file ends with `:- end_module(Name).`; may not import `.pl`; reaches Python only through `library(...)` facades, Python-free `.seam` modules, or `python_bridges` allowlisted in `pyproject.toml`. Read by the native ISO front end. |
 | `.pl` | **ISO Prolog** | Regular ISO Prolog, cut included. Importing one in-process is experimental (and that loader refuses cut today); full ISO runs in the Scryer/Trealla embeddings under `packages/`. |
 | `.seam` | **the seam** | The Python-syntax surface and the boundary with Python: `<-` rules, trailing-comma facts, ALL_CAPS variables, `++expr` (call Python), `--goal` (query from Python). In the seam, `==` evaluates arithmetic and `is` unifies — the reverse of ISO. Atoms must be declared (`-module`/`-private`). |
 

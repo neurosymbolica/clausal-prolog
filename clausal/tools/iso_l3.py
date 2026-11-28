@@ -145,6 +145,7 @@ _REFUSED_NON_MONOTONE = {
     ("\\+", 1): "`\\+` (negation as failure)",
     ("once", 1): "`once/1` (committed choice)",
     ("forall", 2): "`forall/2` (negation as failure)",
+    ("call_nth", 2): "`call_nth/2` (committed choice)",
 }
 
 #: Goal-argument positions the compiler lowers AS GOALS (``terms_to_goalop``

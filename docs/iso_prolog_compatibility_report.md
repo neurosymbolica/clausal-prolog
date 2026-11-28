@@ -22,7 +22,7 @@ ISO/IEC 13211-1:
 |---|---|---|
 | **What it is** | Clausal Prolog proper: a deliberately **restricted subset** of ISO Prolog | A **compatibility mode** for existing ISO Prolog code |
 | **What it is for** | Encoding ontologies, rules and policy, where we want firm guarantees about what can be expressed: every predicate stays monotonic and explainable | Running Prolog programs written for other ISO systems |
-| **Cut, if-then-else, committed choice** | Not part of the dialect, by design (see [Purity and Monotonicity](purity.md)); from 2.0 neither are `\+`/1, `once/1` and `forall/2` (operator ruling 2026-11-28), refused at load and at run time with `existence_error(procedure, Name/Arity)` | Part of ISO, so part of this mode: the native front end runs them (ISO 7.8); `*->` and a cut over a tabled call are refused |
+| **Cut, if-then-else, committed choice** | Not part of the dialect, by design (see [Purity and Monotonicity](purity.md)); from 2.0 neither are `\+`/1, `once/1`, `forall/2` and `call_nth/2` (operator ruling 2026-11-28), refused at load and at run time with `existence_error(procedure, Name/Arity)` | Part of ISO, so part of this mode: the native front end runs them (ISO 7.8); `*->` and a cut over a tabled call are refused |
 | **Status** | Supported | Experimental ([Public API](public-api.md)) |
 
 The restriction in `.clausal` does not take it outside the standard. A
@@ -234,7 +234,7 @@ Atoms and characters: `atom_length/2`, `atom_chars/2`, `atom_codes/2`,
 Control and all-solutions: `call/1..8`, `once/1`, `\+/1`, `catch/3`,
 `throw/1`, `findall/3`, `bagof/3`, `setof/3`, `forall/2`, `halt/0,1`,
 `repeat/0` (since 2026-10-24; it used to be an existence error). From 2.0,
-`once/1`, `\+/1` and `forall/2` are `.pl` only: `.clausal` refuses them.
+`once/1`, `\+/1`, `forall/2` and `call_nth/2` are `.pl` only: `.clausal` refuses them.
 Lists and sorting: `length/2`, `member/2`, `memberchk/2`, `append/3`,
 `nth0/3`, `nth1/3`, `between/3`, `sort/2`, `msort/2`, `keysort/2`,
 `compare/3`.
@@ -443,7 +443,7 @@ with Markus Triska. Their outcome:
 
 | Question | Decision then | Where it stands |
 |---|---|---|
-| Cut and if-then-else | Out of scope; reject on import | Split: never in `.clausal`, by design; part of the `.pl` compatibility mode (done on the native front end). From 2.0 the same split holds for `\+`/1, `once/1` and `forall/2` |
+| Cut and if-then-else | Out of scope; reject on import | Split: never in `.clausal`, by design; part of the `.pl` compatibility mode (done on the native front end). From 2.0 the same split holds for `\+`/1, `once/1`, `forall/2` and `call_nth/2` |
 | Strings | Lists of characters | Done: `"…"` is a list of characters by default |
 | Atoms | A distinct type | Done |
 | Modules | `use_module` | `.pl` import works for plain programs and is experimental |

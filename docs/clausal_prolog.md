@@ -164,9 +164,10 @@ applies to `{!}` in a grammar body.
 
 ### No negation as failure, no committed choice
 
-From release 2.0, `\+/1`, `once/1` and `forall/2` are refused too (operator
-ruling 2026-11-28): each commits to a first solution or tests by failure,
-which gives up monotonicity. A body that uses one does not load:
+From release 2.0, `\+/1`, `once/1`, `forall/2` and `call_nth/2` are refused
+too (operator ruling 2026-11-28): each commits to a first solution or tests
+by failure, which gives up monotonicity (`call_nth(G, 1)` is `once(G)`). A
+body that uses one does not load:
 
 ```text
 c.clausal:3: `\+` (negation as failure) is not provided in Clausal Prolog;
@@ -174,17 +175,19 @@ write dif/2, if_/3 or a deterministic predicate, or put the code in a .pl
 module, which runs it as ISO
 ```
 
-`once/1` is named "`once/1` (committed choice)" and `forall/2` "`forall/2`
-(negation as failure)". A goal built and called at run time (`call/N`, the
-goal of `findall/3`, `-g`) is refused with
-`error(existence_error(procedure, (\+)/1), _)`, and the same with `once/1`
-and `forall/2`, the error an ISO system gives for a procedure it does not
-provide. All three remain in a `.pl` (full ISO) module; the
-[seam](syntax.md) keeps `not Goal`, and the Python API is unchanged.
+`once/1` and `call_nth/2` are named "(committed choice)" and `forall/2`
+"`forall/2` (negation as failure)". A goal built and called at run time
+(`call/N`, the goal of `findall/3`, `-g`) is refused with
+`error(existence_error(procedure, (\+)/1), _)`, and the same with `once/1`,
+`forall/2` and `call_nth/2`, the error an ISO system gives for a procedure it
+does not provide. All four remain in a `.pl` (full ISO) module; the
+[seam](syntax.md) keeps `not Goal`, `once()` and `call_nth()`, and the Python
+API is unchanged.
 
 Use the forms above instead: `dif/2` for `\+ X = Y`, `if_/3` with a
-reified condition, a predicate that is deterministic by construction, and
-`findall/3` with `maplist/2` for `forall/2`. A test that a goal fails is
+reified condition, a predicate that is deterministic by construction,
+`findall/3` with `maplist/2` for `forall/2`, and `findall/3` with `nth1/3`
+for `call_nth/2`. A test that a goal fails is
 `test(Name, fail) :- Goal.`:
 
 ```prolog

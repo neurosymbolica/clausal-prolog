@@ -166,10 +166,12 @@ def cut_allowed(db) -> bool:
 
 
 #: The non-monotone control constructs a ``.clausal`` caller may not run, at
-#: load or at run time (:func:`non_monotone_allowed`; operator ruling
-#: 2026-11-28, release 2.0): negation as failure and committed choice.
+#: load or at run time (:func:`non_monotone_allowed`; operator rulings
+#: 2026-11-28, release 2.0): negation as failure and committed choice
+#: (``call_nth(G, 1)`` is ``once(G)``).
 NON_MONOTONE_CONTROL = {("\\+", 1): "negation as failure", ("once", 1): "committed choice",
-                        ("forall", 2): "negation as failure"}
+                        ("forall", 2): "negation as failure",
+                        ("call_nth", 2): "committed choice"}
 
 #: The advice every refusal of a :data:`NON_MONOTONE_CONTROL` construct gives.
 NON_MONOTONE_ADVICE = ("write dif/2, if_/3 or a deterministic predicate, or put the code "
