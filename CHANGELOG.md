@@ -35,6 +35,64 @@ Release 2.0 (operator ruling D462, 2026-11-28): a major release, because a
       exist, and where each one's coverage went, are listed in
       `todo/done/clausal-2.0-refused-control-test-moves-2026-11-28.md`.
 
+### Removed
+
+- **The forms 1.x deprecated are gone** (operator ruling 2026-11-28, "remove
+  them in 2.0"; they were listed in `docs/public-api.md` section 2 and kept
+  working, with a warning, through every 1.x release).
+    - **`clausal.logic.atoms.atom`, the boundary class** (deprecated
+      2026-09-27, dumb seam step (f)). An atom IS the plain `str`: write
+      `'x'`, test with `type(v) is str` or `is_atom(v)`, read an answer with
+      `clausal.to_python(v)`. `from clausal.logic.atoms import atom` is now
+      an `ImportError`, and reading `clausal.logic.atoms.atom` raises an
+      `AttributeError` that names those replacements. With the class go
+      `ClausalAtomClassDeprecationWarning`, the leak strips that normalised an
+      instance at every Python entry (`to_python.strip_atom_tags`,
+      `has_atom_tag`, `solve._python_entry`; `wrap_text` is now the identity
+      it already was for a `str`), and the census tool
+      `tools/atom_class_census/`. The builtin `atom/1` (`from clausal import
+      atom`) is unaffected. Pinned by `tests/test_removed_in_2_0.py`
+      (`TestTheAtomBoundaryClassIsGone`); `tests/test_atom_class_deprecation.py`,
+      `tests/test_python_boundary_atom.py` and `tests/test_leak_doors.py`,
+      which pinned the class and the strips, are retired (the seam probe's
+      cycle/DAG tests moved to `tests/test_dumb_seam_raw_out.py`, the
+      container-shape test to `tests/test_to_python_deep.py`).
+    - **The TitleCase unit spellings and the old physical-constant
+      spellings** (`Metre`, `Newton`, `SpeedOfLight`; also the American
+      `kilometer` family and the `SI_Force` dimension vectors, deprecated
+      2026-09-09 and 2026-10-04). They were aliases of `metre`, `newton`,
+      `speed_of_light`, `kilometre`, `si_force` that warned with
+      `ClausalDeprecatedSpellingWarning`; nothing resolves through them now.
+      `-import_from(py.units, [Metre])` (under every spelling of the units
+      module path, `alias(Metre, m)` included) is refused when the file
+      loads, a `SyntaxError` naming every rename in the list and the current
+      spelling to import; `units.Metre` from Python, and the `py.units`
+      forwarder, raise `AttributeError` naming `metre`; `from
+      clausal.modules.py.units import Newton` is an `ImportError`. A `.pl`
+      `use_module(library(units), ['SI_Force'])` was already refused
+      (ruling Z1) and still names `si_force`. The warning class
+      `ClausalDeprecatedSpellingWarning` itself stays: `Test/1` and the other
+      superseded spellings still use it. Pinned by
+      `tests/test_units_lowercase_names.py` (`TestRetiredSpellingsAreRefused`
+      and the refusal tests of `TestPhysicalConstants`,
+      `TestSIDimensionVectors`, `TestBritishSpelling`); documented in
+      `docs/units.md`; `todo/done/remove-deprecated-TitleCase-unit-names-after-migration-2026-09-09.md`.
+    - **`query(goal, variables, module)`** (`DeprecationWarning` through 1.x).
+      Iterate `solve(goal, module=m)` (or `call(...)`) and read `Var.value`
+      inside the loop; a binding dict per answer is `[{"X": X.value} for _ in
+      solve(goal, module=m)]`. `from clausal import query` and `from
+      clausal.logic.solve import query` are `ImportError`s; reading
+      `clausal.query` or `clausal.logic.solve.query` raises an
+      `AttributeError` that spells out the replacement. Pinned by
+      `tests/test_removed_in_2_0.py` (`TestQueryIsGone`); the suite's own
+      `query(...)` calls were rewritten to `solve` + `Var.value`.
+    - **Not removed: `-double_quotes(atom)` / `-double_quotes(chars)`.** The
+      directive is still listed in `docs/public-api.md` section 2 as
+      deprecated: the engine's own suite still declares `-double_quotes(atom)`
+      in over a hundred test sources, the `.pl` -> seam translator writes the
+      directive into its output, and a module that drops `atom` mode changes
+      the meaning of every `"..."` in it. Its removal is a separate step.
+
 ## 1.5.0 (2026-11-25)
 
 A minor release by operator ruling (D424, 2026-11-25): `#name` constant

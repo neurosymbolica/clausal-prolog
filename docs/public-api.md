@@ -130,7 +130,7 @@ All of these import from `clausal`:
 
 ```python
 from clausal import (
-    solve, call, once, query,            # the query API
+    solve, call, once,                   # the query API
     solve_with_last, call_with_last,     # ... with "this is the last answer"
     query_wfs, Solutions,
     declared_atoms, imported_atoms,      # module introspection
@@ -152,7 +152,6 @@ from clausal import (
 | `solve_with_last` | `solve_with_last(goal, module=None, trail=None) -> Iterator[tuple[Trail, bool]]` | **Added to the 1.x surface in 1.3.0.** `solve`, each solution paired with `last`: `True` only when the engine knows no further solution exists (it never answers a false `True`), `False` when it does not know. Which goals report `True` is coverage and may grow in a minor release. See [Python integration](python_integration.md#solve_with_last-call_with_last-knowing-an-answer-is-the-last). |
 | `call_with_last` | `call_with_last(functor, *args, module=None, trail=None) -> Iterator[tuple[Trail, bool]]` | **Added to the 1.x surface in 1.3.0.** `call` with the same `last` flag. |
 | `once` | `once(goal, module=None, trail=None) -> Trail \| None` | The first solution, or `None`. |
-| `query` | `query(goal, variables, module=None, trail=None) -> Iterator[dict]` | **Deprecated** (`DeprecationWarning`). Covered through 1.x, removed in 2.0. |
 | `query_wfs` | `query_wfs(goal, variables, module=None, trail=None) -> list[dict]` | Well-founded semantics: each answer dict carries `"_truth"` (`True` or `Undefined`) and `"_delays"`. See [WFS](wfs.md). |
 | `Solutions` | `Solutions(goal, module=...)` | The interactive (REPL/notebook) solution iterator and display. |
 | `declared_atoms` | `declared_atoms(module_or_package) -> frozenset[str]` | The atoms the module's own files declare in their `-module`/`-private` lists; for a package, also its **loaded** submodules: the package's atom vocabulary, NOT the attributes bound on the package root (an atom declared only in a submodule is listed although the root does not bind it, so `getattr(pkg, name)` can be missing; read the root module's own names for that). Excludes `-import_from`ed atoms and does not depend on import order. Takes a module, a `Module` or a dotted name (lookup-only, like `module=`). See [Python integration](python_integration.md#listing-the-atoms-a-module-declares-declared_atoms). |
@@ -273,7 +272,7 @@ is a `UserWarning` through `ClausalLintWarning`, so they show by default:
 `ClausalCurrencyLiteralWarning`, `ClausalScaleInNameWarning`,
 `ClausalShadowedVariableWarning`, `ClausalBooleanSeamWarning`,
 `ClausalAtomExportDefinedAsPredicateWarning`,
-`ClausalExportArityMismatchWarning`, `ClausalRetiredQuasiQuoteWarning`, `ClausalAtomClassDeprecationWarning`,
+`ClausalExportArityMismatchWarning`, `ClausalRetiredQuasiQuoteWarning`,
 `ClausalSeamTextCompareWarning`, `ClausalStringInCatchPatternWarning`,
 `ClausalPyRandomDeprecationWarning`.
 
@@ -302,19 +301,20 @@ which loaded before is refused, needs a major release.
 
 ## 2. Deprecated: works through 1.x, removed in 2.0
 
+Operator ruling 2026-11-28: the forms 1.x deprecated are **removed in 2.0**.
+What a program that still uses one gets:
+
+| Form (removed) | Replacement | What you get now |
+|---|---|---|
+| `clausal.logic.atoms.atom('x')` (the boundary class) | `'x'`; test with `type(v) is str` or `is_atom(v)` | `ImportError` on `from clausal.logic.atoms import atom`; `AttributeError` naming the replacement on `clausal.logic.atoms.atom`. `ClausalAtomClassDeprecationWarning` is gone. |
+| TitleCase unit names (`Metre`), the American `kilometer` family, `SI_Force`, and the old physical-constant spellings (`SpeedOfLight`) | The lowercase / snake_case spelling (`metre`, `kilometre`, `si_force`, `speed_of_light`) | `-import_from(py.units, [Metre])` is refused when the file loads (`SyntaxError` naming every rename in the list); `units.Metre` is an `AttributeError` naming `metre`. No warning is emitted any more. |
+| `query(goal, variables, module)` | `solve(...)`, reading `Var.value` | `ImportError` on `from clausal import query`; `AttributeError` naming the replacement on `clausal.query` / `clausal.logic.solve.query`. |
+
+Still deprecated, not yet removed:
+
 | Form | Replacement | Warning |
 |---|---|---|
-| `clausal.logic.atoms.atom('x')` (the boundary class) | `'x'`; test with `type(v) is str` or `is_atom(v)` | `ClausalAtomClassDeprecationWarning`, once per call site |
 | `-double_quotes(atom)` / `-double_quotes(chars)` | Drop it: `'x'` for a symbol, `"x"` for text | Per-module ratchet. The directive is deleted once no module needs it. |
-| TitleCase unit names (`Metre`) and the old physical-constant spellings | The lowercase / snake_case spelling (`metre`) | `ClausalDeprecatedSpellingWarning` |
-| `query(goal, variables, module)` | `solve(...)`, reading `Var.value` | `DeprecationWarning` |
-
-Two known gaps in the atom-class deprecation:
-
-- `isinstance(v, atom)` does **not** warn. It is now `False` for every value
-  the engine produces, so a filter built on it goes silently empty.
-- Unpickling a pickled `atom` instance warns once, attributed to the
-  `pickle.loads` call site.
 
 ---
 
