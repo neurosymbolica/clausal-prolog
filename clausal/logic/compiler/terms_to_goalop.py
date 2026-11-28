@@ -303,6 +303,18 @@ def _refuse_unless_cut_allowed(db: Any, construct: str) -> None:
     raise LogicException(if_then_refusal_error("->", "an IfThenElse node"))
 
 
+def _refuse_non_monotone(db: Any, name: str, arity: int) -> None:
+    """The one choke point for ``\\+``/1, once/1 and forall/2 on a ``.clausal``
+    db (``call_body.non_monotone_allowed``; operator ruling 2026-11-28):
+    load-time bodies and run-time meta-calls alike compile through here."""
+    from clausal.logic.builtins.call_body import (  # noqa: PLC0415
+        non_monotone_allowed, non_monotone_refusal_error)
+    if non_monotone_allowed(db):
+        return
+    from clausal.logic.exceptions import LogicException  # noqa: PLC0415
+    raise LogicException(non_monotone_refusal_error(name, arity, f"{name}/{arity}"))
+
+
 def whole_goal_cut_as_true(goal: Any, db: Any) -> "GoalOp | None":
     """ISO 7.8.3: a cut that is the WHOLE goal of a barrier (once/1,
     findall/3, ``\\+``, ... -- every construct defined on call/1) is local
@@ -582,6 +594,7 @@ def _convert_inner(goal: Any, db: Any) -> GoalOp:
         # is fine — ``SubCall`` lowering + ``Negate`` lowering compose
         # to the same inline-NAF AST the legacy dispatcher emits.
         case nodes.Not(operand=op):
+            _refuse_non_monotone(db, "\\+", 1)
             if isinstance(op, nodes.Call) and _is_tabled_naf(op, db):
                 return MetaCall(kind="naf_tabled", args={"call": op})
             whole = whole_goal_cut_as_true(op, db)
@@ -625,6 +638,7 @@ def _convert_inner(goal: Any, db: Any) -> GoalOp:
             return MetaCall(kind="halt", args={"code": code_arg})
         case nodes.Call(func=nodes.LoadName(name="once"),
                         args=[inner], kwargs=[]):
+            _refuse_non_monotone(db, "once", 1)
             return MetaCall(kind="once", args={"inner": inner})
         case nodes.Call(func=nodes.LoadName(name="call_nth"),
                         args=[inner, n_arg], kwargs=[]):
@@ -691,6 +705,7 @@ def _convert_inner(goal: Any, db: Any) -> GoalOp:
             })
         case nodes.Call(func=nodes.LoadName(name="forall"),
                         args=[cond, action], kwargs=[]):
+            _refuse_non_monotone(db, "forall", 2)
             return MetaCall(kind="forall",
                             args={"cond": cond, "action": action})
         case nodes.Call(func=nodes.LoadName(name="eval_"),

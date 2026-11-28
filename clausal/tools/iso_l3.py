@@ -138,6 +138,15 @@ _REFUSED_CONTROL = {
     "*->": "`*->` (soft-cut)",
 }
 
+#: The non-monotone control constructs, refused in `.clausal` bodies (operator
+#: ruling 2026-11-28, release 2.0); run time refuses them in
+#: ``call_body.non_monotone_refusal_error``.
+_REFUSED_NON_MONOTONE = {
+    ("\\+", 1): "`\\+` (negation as failure)",
+    ("once", 1): "`once/1` (committed choice)",
+    ("forall", 2): "`forall/2` (negation as failure)",
+}
+
 #: Goal-argument positions the compiler lowers AS GOALS (``terms_to_goalop``
 #: turns these calls into a ``MetaCall``; ``ir.META_GOAL_POSITIONS``), by
 #: ``(name, arity)`` -> 0-based argument indexes.  A variable there is
@@ -726,6 +735,11 @@ class _ClauseLowering:
                 return _node("Or", left=self.goal(args[0], spans[0]),
                              right=self.goal(args[1], spans[1]),
                              position=_pos_expr(pos))
+            if (not self._cut_allowed and (name, len(args)) in _REFUSED_NON_MONOTONE):
+                from clausal.logic.builtins.call_body import NON_MONOTONE_ADVICE  # noqa: PLC0415
+                raise LoweringRefused(
+                    f"{_REFUSED_NON_MONOTONE[(name, len(args))]} is not provided in Clausal "
+                    f"Prolog; {NON_MONOTONE_ADVICE}", _top_span(sp))
             if name == "\\+" and len(args) == 1:
                 # ISO 8.15.1: \+ is a predicate, true iff call(Term) fails --
                 # its argument is converted when it runs (``_meta_goal``).

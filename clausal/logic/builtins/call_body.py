@@ -165,6 +165,36 @@ def cut_allowed(db) -> bool:
     return getattr(db, "surface", None) == _SURFACE_PL
 
 
+#: The non-monotone control constructs a ``.clausal`` caller may not run, at
+#: load or at run time (:func:`non_monotone_allowed`; operator ruling
+#: 2026-11-28, release 2.0): negation as failure and committed choice.
+NON_MONOTONE_CONTROL = {("\\+", 1): "negation as failure", ("once", 1): "committed choice",
+                        ("forall", 2): "negation as failure"}
+
+#: The advice every refusal of a :data:`NON_MONOTONE_CONTROL` construct gives.
+NON_MONOTONE_ADVICE = ("write dif/2, if_/3 or a deterministic predicate, or put the code "
+                       "in a .pl module, which runs it as ISO")
+
+
+def non_monotone_allowed(db) -> bool:
+    """A goal compiled against a ``.clausal`` (Clausal Prolog) module's db may not
+    run ``\\+``/1, ``once/1`` or ``forall/2``; ``.pl`` (full ISO), ``.seam`` and
+    Python-made modules keep them (operator ruling 2026-11-28)."""
+    return getattr(db, "surface", None) != _SURFACE_CLAUSAL_PROLOG
+
+
+def non_monotone_refusal_error(name, arity, context):
+    """``existence_error(procedure, Name/Arity)``: the form ``->`` gets
+    (:func:`if_then_refusal_error`), what an ISO system answers for a construct
+    it does not provide (operator ruling 2026-11-28)."""
+    from clausal.logic.exceptions import existence_error  # noqa: PLC0415
+    what = NON_MONOTONE_CONTROL[(name, arity)]
+    return existence_error(
+        "procedure", _indicator(name, arity),
+        f"{context}: {name}/{arity} ({what}) is not provided in Clausal Prolog; "
+        f"{NON_MONOTONE_ADVICE}")
+
+
 def check_callable_body(goal: Any, context: str, ite: bool = False) -> None:
     """ISO 7.6.2: raise ``type_error(callable, Goal)`` when a goal position
     reachable through the TRANSPARENT constructs holds a number.  ``not``'s
