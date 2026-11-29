@@ -5,95 +5,145 @@ All notable changes to Clausal are recorded here. The format follows
 the project follows [semantic versioning](https://semver.org/) over the
 surface described in [docs/public-api.md](docs/public-api.md).
 
-## Unreleased
+## 2.0.0 (2026-11-29)
 
-Release 2.0 (operator ruling D462, 2026-11-28): a major release, because a
-`.clausal` file that loaded under 1.x may now be refused.
+A major release: a `.clausal` file that loaded under 1.x may now be refused,
+and the forms 1.x deprecated are removed. `.pl` modules, the seam and the
+Python API are unchanged apart from the removals below.
+
+### Upgrading from 1.x
+
+- **Six controls are refused in Clausal Prolog (`.clausal`).** Replace them
+  as follows:
+    - `\+ G`: write `dif/2` for "not equal", `if_/3` with a reified test, or
+      a predicate that states the negative case.
+    - `once(G)`: write a predicate that is deterministic by construction,
+      or `if_/3` when the choice depends on a test.
+    - `forall(C, A)`: write `findall/3` with `maplist/2`.
+    - `call_nth(G, N)`: write `findall/3` with `nth1/3`.
+    - `setup_call_cleanup(S, G, C)` and `call_cleanup(G, C)`: call the
+      setup, the goal and the cleanup as ordinary goals in sequence.
+    - A test that a goal fails is `test(Name, fail) :- Goal.`
+    - Or move the code to a `.pl` module, which keeps all six. So do the
+      seam and the Python API.
+    - Kept: `memberchk/2` and `\=/2` (use `memberd/2` and `dif/2` when an
+      argument can be unbound), and `call_with_time_limit/2`.
+- **`clausal.logic.atoms.atom` is gone.** An atom is the plain `str`: write
+  `'x'`, test with `type(v) is str` or `is_atom(v)`, and read an answer with
+  `clausal.to_python(v)`.
+- **The old unit spellings are gone.** Write `metre`, `newton`,
+  `speed_of_light`, `kilometre` and `si_force` for `Metre`, `Newton`,
+  `SpeedOfLight`, `kilometer` and `SI_Force`.
+- **`query(goal, variables, module)` is gone.** Iterate
+  `solve(goal, module=m)` and read `Var.value` inside the loop:
+  `[{"X": X.value} for _ in solve(goal, module=m)]`.
 
 ### Changed
 
 - **Clausal Prolog refuses `\+`/1, `once/1`, `forall/2`, `call_nth/2`,
-  `setup_call_cleanup/3` and `call_cleanup/2`** (operator rulings
-  2026-11-28; `call_nth(G, 1)` is `once(G)`; `setup_call_cleanup/3` runs its
-  Setup as `once/1`, and the Cleanup of either runs once, at a time only the
-  execution decides). Clausal Prolog was already cut-free (`!`, `->`,
-  `*->`); negation as failure and the committed-choice controls listed here
-  now go too (`memberchk/2`, `\=/2` and `call_with_time_limit/2` stay, see
-  below). A `.clausal` module that uses one of them in a clause body is refused at load time,
-  naming `file:line`, like `!`. A goal built and called at run time from a
-  `.clausal` module (`call/N`, the goal of `findall/3`, `-g`) raises
-  `error(existence_error(procedure, Name/Arity), _)`, the error `->` gets.
-  Write `dif/2`, `if_/3` or a deterministic predicate instead. A file that
-  defines its own `forall/2`, `call_nth/2`, `setup_call_cleanup/3` or
-  `call_cleanup/2` (none is an ISO built-in), or imports one, calls that
-  predicate. `.pl` modules (full ISO) keep all six, as do the seam's `not
-  goal`, `once()`, `call_nth()`, `setup_call_cleanup()` and `call_cleanup()`
-  and the Python API (`clausal.once`, ...). Kept, by the same rulings:
-  `memberchk/2` and `\=/2`, sound on ground terms and used everywhere (use
-  `memberd/2` and `dif/2` when an argument can be unbound), and
-  `call_with_time_limit/2`, a resource guard.
-    - Tests moved or renamed for this change: the test ids that no longer
-      exist, and where each one's coverage went, are listed in
-      `todo/done/clausal-2.0-refused-control-test-moves-2026-11-28.md`.
+  `setup_call_cleanup/3` and `call_cleanup/2`.** `call_nth(G, 1)` is
+  `once(G)`. `setup_call_cleanup/3` runs its Setup as `once/1`, and the
+  Cleanup of either runs once, at a time only the execution decides.
+    - Clausal Prolog was already cut-free (`!`, `->`, `*->`). Negation as
+      failure and these committed-choice controls now go too.
+    - Load time: a `.clausal` module that uses one of them in a clause body
+      is refused, naming `file:line`, as `!` is.
+    - Run time: a goal built and called from a `.clausal` module (`call/N`,
+      the goal of `findall/3`, `-g`) raises
+      `error(existence_error(procedure, Name/Arity), _)`, the error `->` gets.
+    - Write `dif/2`, `if_/3` or a deterministic predicate instead.
+    - None of `forall/2`, `call_nth/2`, `setup_call_cleanup/3` and
+      `call_cleanup/2` is an ISO built-in. A file that defines its own, or
+      imports one, calls that predicate.
+    - Unchanged:
+        - `.pl` modules (full ISO) keep all six;
+        - so do the seam's `not goal`, `once()`, `call_nth()`,
+          `setup_call_cleanup()` and `call_cleanup()`;
+        - so does the Python API (`clausal.once`, ...).
+    - Kept:
+        - `memberchk/2` and `\=/2`, which are sound on ground terms and used
+          everywhere (use `memberd/2` and `dif/2` when an argument can be
+          unbound);
+        - `call_with_time_limit/2`, a resource guard.
+    - The engine's tests that used these controls in `.clausal` sources now
+      run them as `.pl` or pin the refusal.
 
 ### Removed
 
-- **The forms 1.x deprecated are gone** (operator ruling 2026-11-28, "remove
-  them in 2.0"; they were listed in `docs/public-api.md` section 2 and kept
-  working, with a warning, through every 1.x release).
+- **The forms 1.x deprecated are gone.** They were listed in
+  `docs/public-api.md` section 2 and kept working, with a warning, through
+  every 1.x release.
     - **`clausal.logic.atoms.atom`, the boundary class** (deprecated
-      2026-09-27, dumb seam step (f)). An atom IS the plain `str`: write
-      `'x'`, test with `type(v) is str` or `is_atom(v)`, read an answer with
-      `clausal.to_python(v)`. `from clausal.logic.atoms import atom` is now
-      an `ImportError`, and reading `clausal.logic.atoms.atom` raises an
-      `AttributeError` that names those replacements. With the class go
-      `ClausalAtomClassDeprecationWarning`, the leak strips that normalised an
-      instance at every Python entry (`to_python.strip_atom_tags`,
-      `has_atom_tag`, `solve._python_entry`; `wrap_text` is now the identity
-      it already was for a `str`), and the census tool
-      `tools/atom_class_census/`. The builtin `atom/1` (`from clausal import
-      atom`) is unaffected. Pinned by `tests/test_removed_in_2_0.py`
-      (`TestTheAtomBoundaryClassIsGone`); `tests/test_atom_class_deprecation.py`,
-      `tests/test_python_boundary_atom.py` and `tests/test_leak_doors.py`,
-      which pinned the class and the strips, are retired (the seam probe's
-      cycle/DAG tests moved to `tests/test_dumb_seam_raw_out.py`, the
-      container-shape test to `tests/test_to_python_deep.py`).
+      2026-09-27).
+        - An atom is the plain `str`: write `'x'`, test with
+          `type(v) is str` or `is_atom(v)`, and read an answer with
+          `clausal.to_python(v)`.
+        - `from clausal.logic.atoms import atom` is now an `ImportError`.
+          Reading `clausal.logic.atoms.atom` raises an `AttributeError` that
+          names those replacements.
+        - These go with the class:
+            - `ClausalAtomClassDeprecationWarning`;
+            - the code that normalised an instance at every Python entry
+              (`to_python.strip_atom_tags`, `has_atom_tag`,
+              `solve._python_entry`);
+            - the census tool `tools/atom_class_census/`.
+        - `wrap_text` is now the identity it already was for a `str`.
+        - The builtin `atom/1` (`from clausal import atom`) is unaffected.
+        - Pinned by `tests/test_removed_in_2_0.py`
+          (`TestTheAtomBoundaryClassIsGone`).
+        - Retired: `tests/test_atom_class_deprecation.py`,
+          `tests/test_python_boundary_atom.py` and `tests/test_leak_doors.py`,
+          which pinned the class and the normalising code. The seam probe's
+          cycle and DAG tests moved to `tests/test_dumb_seam_raw_out.py`, and
+          the container-shape test to `tests/test_to_python_deep.py`.
     - **The TitleCase unit spellings and the old physical-constant
-      spellings** (`Metre`, `Newton`, `SpeedOfLight`; also the American
-      `kilometer` family and the `SI_Force` dimension vectors, deprecated
-      2026-09-09 and 2026-10-04). They were aliases of `metre`, `newton`,
-      `speed_of_light`, `kilometre`, `si_force` that warned with
-      `ClausalDeprecatedSpellingWarning`; nothing resolves through them now.
-      `-import_from(py.units, [Metre])` (under every spelling of the units
-      module path, `alias(Metre, m)` included) is refused when the file
-      loads, a `SyntaxError` naming every rename in the list and the current
-      spelling to import; `units.Metre` from Python, and the `py.units`
-      forwarder, raise `AttributeError` naming `metre`; `from
-      clausal.modules.py.units import Newton` is an `ImportError`. A `.pl`
-      `use_module(library(units), ['SI_Force'])` was already refused
-      (ruling Z1) and still names `si_force`. The warning class
-      `ClausalDeprecatedSpellingWarning` itself stays: `Test/1` and the other
-      superseded spellings still use it. Pinned by
-      `tests/test_units_lowercase_names.py` (`TestRetiredSpellingsAreRefused`
-      and the refusal tests of `TestPhysicalConstants`,
-      `TestSIDimensionVectors`, `TestBritishSpelling`); documented in
-      `docs/units.md`; `todo/done/remove-deprecated-TitleCase-unit-names-after-migration-2026-09-09.md`.
-    - **`query(goal, variables, module)`** (`DeprecationWarning` through 1.x).
-      Iterate `solve(goal, module=m)` (or `call(...)`) and read `Var.value`
-      inside the loop; a binding dict per answer is `[{"X": X.value} for _ in
-      solve(goal, module=m)]`. `from clausal import query` and `from
-      clausal.logic.solve import query` are `ImportError`s; reading
-      `clausal.query` or `clausal.logic.solve.query` raises an
-      `AttributeError` that spells out the replacement. Pinned by
-      `tests/test_removed_in_2_0.py` (`TestQueryIsGone`); the suite's own
-      `query(...)` calls were rewritten to `solve` + `Var.value`.
-    - **Not removed: `-double_quotes(atom)` / `-double_quotes(chars)`.** The
-      directive is still listed in `docs/public-api.md` section 2 as
-      deprecated: the engine's own suite still declares `-double_quotes(atom)`
-      in over a hundred test sources, the `.pl` -> seam translator writes the
-      directive into its output, and a module that drops `atom` mode changes
-      the meaning of every `"..."` in it. By operator ruling 2026-11-28 it
-      stays deprecated through 2.x and goes in a later major release.
+      spellings** (deprecated 2026-09-09 and 2026-10-04).
+        - These were `Metre`, `Newton` and `SpeedOfLight`, the American
+          `kilometer` family and the `SI_Force` dimension vectors. They were
+          aliases of `metre`, `newton`, `speed_of_light`, `kilometre` and
+          `si_force` that warned with `ClausalDeprecatedSpellingWarning`.
+          Nothing resolves through them now.
+        - In a source file:
+            - `-import_from(py.units, [Metre])` is refused when the file
+              loads, under every spelling of the units module path and with
+              `alias(Metre, m)` too. The error is a `SyntaxError` naming every
+              rename in the list and the current spelling to import.
+            - A `.pl` `use_module(library(units), ['SI_Force'])` was already
+              refused, and still names `si_force`.
+        - From Python:
+            - `units.Metre` and the `py.units` forwarder raise
+              `AttributeError` naming `metre`;
+            - `from clausal.modules.py.units import Newton` is an
+              `ImportError`.
+        - The warning class `ClausalDeprecatedSpellingWarning` itself stays:
+          `Test/1` and the other superseded spellings still use it.
+        - Pinned by `tests/test_units_lowercase_names.py`
+          (`TestRetiredSpellingsAreRefused`, and the refusal tests of
+          `TestPhysicalConstants`, `TestSIDimensionVectors` and
+          `TestBritishSpelling`). Documented in `docs/units.md`.
+    - **`query(goal, variables, module)`**, which warned with
+      `DeprecationWarning` through 1.x.
+        - Iterate `solve(goal, module=m)` (or `call(...)`) and read
+          `Var.value` inside the loop. A binding dict per answer is
+          `[{"X": X.value} for _ in solve(goal, module=m)]`.
+        - `from clausal import query` and
+          `from clausal.logic.solve import query` are `ImportError`s.
+          Reading `clausal.query` or `clausal.logic.solve.query` raises an
+          `AttributeError` that spells out the replacement.
+        - Pinned by `tests/test_removed_in_2_0.py` (`TestQueryIsGone`). The
+          suite's own `query(...)` calls were rewritten to `solve` and
+          `Var.value`.
+    - **Not removed: `-double_quotes(atom)` and `-double_quotes(chars)`.**
+        - The directive is still listed as deprecated in
+          `docs/public-api.md` section 2.
+        - It stays deprecated through 2.x and goes in a later major
+          release, for three reasons:
+            - the engine's own suite still declares `-double_quotes(atom)`
+              in over a hundred test sources;
+            - the `.pl`-to-seam translator writes the directive into its
+              output;
+            - a module that drops `atom` mode changes the meaning of every
+              `"..."` in it.
 
 ## 1.5.0 (2026-11-25)
 
