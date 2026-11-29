@@ -1,16 +1,16 @@
-# Public API (1.0)
+# Public API (2.0)
 
 From 1.0.0, Clausal Prolog follows [semantic versioning](https://semver.org/). A
 change that breaks anything in the **covered** surface below needs a major
-release (2.0). Anything **internal** may change in any minor release.
+release (3.0). Anything **internal** may change in any minor release.
 
 "Stable" here means two things together: the covered API is frozen, and
 downstream code built on it keeps working. A release candidate has to go
 through a 7-day stability window, with no behaviour changes, before it is
 tagged 1.0.0.
 
-Deprecated forms keep working, with a warning, for the whole 1.x series.
-They are removed in 2.0.
+Deprecated forms keep working, with a warning, for the whole 2.x series.
+They are removed in 3.0.
 
 ---
 
@@ -311,7 +311,7 @@ What a program that still uses one gets:
 | `query(goal, variables, module)` | `solve(...)`, reading `Var.value` | `ImportError` on `from clausal import query`; `AttributeError` naming the replacement on `clausal.query` / `clausal.logic.solve.query`. |
 
 Still deprecated, not yet removed (operator ruling 2026-11-28): it stays
-through 2.x and goes in a later major release, once the `.pl` translator has
+through 2.x and goes in 3.0, once the `.pl` translator has
 its own way to say "double quotes are atoms" (today it writes this directive
 into the seam it emits for a `.pl` file that sets the `double_quotes` flag):
 
