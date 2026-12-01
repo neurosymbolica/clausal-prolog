@@ -290,6 +290,38 @@ def test_loading_10000_facts_compiles_no_fact(tmp_path, builds):
         "permission_error(modify,static_procedure,p/2)"]
 
 
+SHARED_GOALS = [
+    "f(t2999, T, _), R = T",
+    "f(t7, tmpl(t7(X)), [_, c(np(Y)), _]), ( X == Y -> R = shared ; R = apart )",
+    "findall(K, f(K, _, _), L), length(L, R)"]
+
+
+def test_loading_facts_that_share_a_variable_compiles_no_query(
+        tmp_path, monkeypatch):
+    """3000 facts whose second and third arguments share a variable
+    (2026-12-01).  Building each fact's head for the table compiled a query
+    per fact, each copying the module's globals: memory and time grew as
+    facts x globals (3000 facts took 700 MB, 10000 passed 6 GB).  Now the
+    hoisted arguments are bound as data, as a ground fact's are, and the
+    variable is still shared between the two arguments."""
+    import clausal.logic.solve as solve_module
+    queries = [0]
+    orig = solve_module._compile_as_query
+
+    def counting(*a, **k):
+        queries[0] += 1
+        return orig(*a, **k)
+
+    monkeypatch.setattr(solve_module, "_compile_as_query", counting)
+    src = "".join(f"f(t{i}, tmpl(t{i}(X)), [t(a{i}), c(np(X)), t(b{i})]).\n"
+                  for i in range(3000))
+    mod = _load(tmp_path, "ctab_shared", src, SHARED_GOALS)
+    assert queries[0] == 0, queries[0]          # was 3000, one per fact
+    assert _answers(mod, SHARED_GOALS[0]) == ["tmpl(t2999(_))"]
+    assert _answers(mod, SHARED_GOALS[1]) == ["shared"]
+    assert _answers(mod, SHARED_GOALS[2]) == ["3000"]
+
+
 # ── constant columns, and facts asserted between calls (2026-11-04) ────────
 
 

@@ -5,6 +5,23 @@ All notable changes to Clausal are recorded here. The format follows
 the project follows [semantic versioning](https://semver.org/) over the
 surface described in [docs/public-api.md](docs/public-api.md).
 
+## Unreleased
+
+### Fixed
+
+- **Loading facts whose arguments share a variable is linear again**
+  (found 2026-12-01). `f(t0, tmpl(t0(X)), [c(np(X))])` repeated N times
+  compiled a query per fact to build its head for the clause table, and
+  each compile copied the module's globals. So time and memory grew as N
+  times the number of names in the file: 3000 facts took 700 MB, and 10000
+  passed 6 GB. The head's arguments are now bound as data, as a ground
+  fact's are, and such a table costs what its ground twin does (10000
+  facts: 592 MB cold, 186 MB from `__pycache__`). The same goes for facts
+  asserted at run time: 5000 `assertz/1`s and a call took 208 MB and 11 s,
+  and now take 63 MB and 1.7 s. Pinned by
+  `tests/test_clause_table.py`
+  (`test_loading_facts_that_share_a_variable_compiles_no_query`).
+
 ## 2.0.0 (2026-11-29)
 
 A major release: a `.clausal` file that loaded under 1.x may now be refused,

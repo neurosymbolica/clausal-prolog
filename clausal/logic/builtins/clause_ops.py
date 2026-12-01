@@ -524,7 +524,8 @@ class _Built:
     """A compiled construction over one clause's own variables.
 
     ``direct``: ``(Var, value)`` pairs bound straight onto the private trail
-    -- a hoisted ``Unify`` whose argument is plain data needs no compile.
+    -- a hoisted ``Unify`` whose argument is data (variables included)
+    needs no compile.
     ``fn``/``params``: the query that runs the rest (``None`` when nothing
     is left): the non-plain hoisted goals, then ``Out = <body remainder>``.
     ``out``: the Body -- ``Out``, ``True``, or ``None`` for a HEAD-only
@@ -556,18 +557,18 @@ _BUILD_ERRORS = (NameError, TypeError, NotImplementedError, SyntaxError)
 _PLAIN = (int, float, str, bool, bytes, type(None))
 
 
-def _plain(v: Any) -> bool:
+def _plain(v: Any, vars_ok: bool = False) -> bool:
     """Data that is its own term: an atomic value, or a list / tuple of
     them, read through bound variables (a term a program built, ``f(R)``
     with ``R`` bound to the next cell, is as plain as the literal).
-    Anything else -- a ``Call`` node, a ``PyThunk``, an unbound Var -- goes
-    through the compiled construction.  Iterative: a 100k-nested asserted
-    term is plain data too (2026-10-24)."""
+    Anything else -- a ``Call`` node, a ``PyThunk``, an unbound Var unless
+    *vars_ok* -- goes through the compiled construction.  Iterative: a
+    100k-nested asserted term is plain data too (2026-10-24)."""
     stack = [v]
     seen: set = set()
     while stack:
         d = deref(stack.pop())
-        if type(d) in _PLAIN:
+        if type(d) in _PLAIN or (vars_ok and is_var(d)):
             continue
         if type(d) in (list, tuple):
             if id(d) not in seen:        # a shared or cyclic sub-term is read once
@@ -579,12 +580,21 @@ def _plain(v: Any) -> bool:
 
 
 def _split_lead(lead: list) -> tuple:
-    """``(direct, rest)``: the leading hoisted ``Unify(V, plain)`` goals as
-    pairs, and the goals from the first one that is not."""
+    """``(direct, rest)``: the leading hoisted ``Unify(V, data)`` goals as
+    pairs, and the goals from the first one that is not.
+
+    *data* may hold the clause's own unbound variables (``f(t, g(X), [X])``
+    hoists ``g(X)`` and ``[X]``): unifying the pair binds ``V`` to the
+    stored term, exactly what the compiled ``Unify`` would, since that query
+    is handed the same clause variables as its params.  Compiling such a
+    fact's head instead cost a query compile per fact, each copying the
+    module's globals -- O(facts x globals) to load a table of facts that
+    share a variable between arguments (todo/done/
+    fact-table-with-shared-variables-loads-quadratically-2026-12-01.md)."""
     from clausal.terms import Unify  # noqa: PLC0415
     direct = []
     for i, g in enumerate(lead):
-        if type(g) is Unify and is_var(g.left) and _plain(g.right):
+        if type(g) is Unify and is_var(g.left) and _plain(g.right, vars_ok=True):
             direct.append((g.left, g.right))
         else:
             return tuple(direct), list(lead[i:])
