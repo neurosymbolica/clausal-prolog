@@ -5,7 +5,9 @@ All notable changes to Clausal are recorded here. The format follows
 the project follows [semantic versioning](https://semver.org/) over the
 surface described in [docs/public-api.md](docs/public-api.md).
 
-## Unreleased
+## 2.0.1 (2026-12-01)
+
+A bug-fix release: loading a table of facts whose arguments share a variable is linear again.
 
 ### Fixed
 
